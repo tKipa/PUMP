@@ -1,7 +1,7 @@
 import { ArrowDownRight, ArrowUpRight, Minus, Plus } from "lucide-react";
 import { playActionClick } from "@/lib/sfx";
 import { useEffect, useState } from "react";
-import { cappedPayout } from "@/lib/pump-engine";
+import { cappedPayout, MIN_STAKE_USD, MAX_STAKE_USD, MAX_MULTIPLIER, isValidStake, roundUsd } from "@/lib/pump-engine";
 function clamp(v, min, max) {
     return Math.min(max, Math.max(min, v));
 }
@@ -16,7 +16,7 @@ function EditableValue({ value, min, max, decimals, prefix, suffix, disabled, on
         const parsed = Number.parseFloat(raw);
         if (!Number.isFinite(parsed) || parsed <= 0)
             return;
-        onCommit(clamp(+parsed.toFixed(4), min, max));
+        onCommit(clamp(+parsed.toFixed(decimals), min, max));
     };
     return (<span className="flex min-w-0 flex-1 items-center justify-center gap-0.5 whitespace-nowrap text-xs font-bold tabular-nums">
       {prefix}
@@ -90,7 +90,7 @@ function ActionButton({ side, phase, bet, otherPlaced, multiplier, active, affor
     }
     if (phase === "betting" && bet.placed) {
         title = "CANCEL";
-        sub = `$${bet.amount.toFixed(0)} PLACED`;
+        sub = `$${bet.amount.toFixed(2)} PLACED`;
         handler = onCancel;
     }
     else if (phase !== "betting") {
@@ -101,20 +101,20 @@ function ActionButton({ side, phase, bet, otherPlaced, multiplier, active, affor
             handler = () => { };
         }
         else if (bet.cashedAt !== null) {
-            title = `+$${(bet.won ?? 0).toFixed(0)}`;
+            title = `+$${(bet.won ?? 0).toFixed(2)}`;
             sub = `CASHED @ ${bet.cashedAt.toFixed(2)}x`;
             disabled = true;
             handler = () => { };
         }
         else if (phase === "crashed") {
             title = "REKT";
-            sub = `-$${bet.amount.toFixed(0)}`;
+            sub = `-$${bet.amount.toFixed(2)}`;
             disabled = true;
             handler = () => { };
         }
         else if (active) {
             title = "CASH OUT";
-            sub = `$${cappedPayout(bet.amount, multiplier).toFixed(0)} @ ${multiplier.toFixed(2)}x`;
+            sub = `$${cappedPayout(bet.amount, multiplier).toFixed(2)} @ ${multiplier.toFixed(2)}x`;
             handler = onCashout;
         }
         else {
@@ -134,9 +134,9 @@ function ActionButton({ side, phase, bet, otherPlaced, multiplier, active, affor
 }
 export function BetPanel({ phase, balance, onUpdate, pump, dump, multiplier, activeSide, onPlace, onCancel, onCashout, }) {
     const locked = phase !== "betting";
-    // Existing demo range is $1–$500. Do not edit a committed stake.
-    const maxStake = Math.min(500, Math.floor(balance));
-    const stakeLocked = locked || pump.placed || dump.placed || maxStake < 1;
+    // Use cent-level balance and keep committed stakes locked.
+    const maxStake = Math.min(MAX_STAKE_USD, Math.floor(roundUsd(balance) * 100 + 1e-8) / 100);
+    const stakeLocked = locked || pump.placed || dump.placed || maxStake < MIN_STAKE_USD;
     const [panelModes, setPanelModes] = useState({ pump: "bet", dump: "bet" });
     return (<div className="pump-betting">
       <div className="pump-betting-title"><span>ROUND CONTROLS</span><span title="One side per round · maximum gross payout per bet">MAX WIN $50,000</span></div>
@@ -146,7 +146,7 @@ export function BetPanel({ phase, balance, onUpdate, pump, dump, multiplier, act
             const other = side === "pump" ? dump : pump;
             const setStake = (v) => {
                 if (!stakeLocked)
-                    onUpdate(side, { amount: clamp(v, 1, maxStake) });
+                    onUpdate(side, { amount: roundUsd(clamp(v, MIN_STAKE_USD, maxStake)) });
             };
             const sideLabel = side.toUpperCase();
             return (<section key={side} className="pump-bet-card" data-side={side} aria-label={`${sideLabel} bet panel`}>
@@ -155,20 +155,20 @@ export function BetPanel({ phase, balance, onUpdate, pump, dump, multiplier, act
               <div className="pump-bet-mode" role="group" aria-label={`${sideLabel} controls`}>
                 {["bet", "auto"].map(mode => <button key={mode} type="button" aria-pressed={panelModes[side] === mode} onClick={() => setPanelModes(old => ({ ...old, [side]: mode }))}>{mode === "bet" ? "Bet" : `Auto${bet.autoEnabled ? " · ON" : ""}`}</button>)}
               </div>
-              <span className="pump-bet-limits">$1–$500</span>
+              <span className="pump-bet-limits">${MIN_STAKE_USD.toFixed(2)}–${MAX_STAKE_USD}</span>
             </div>
             <div className="pump-bet-body">
               <div className="pump-bet-left">
-              <Stepper label={`${sideLabel} STAKE`} value={bet.amount} step={5} min={1} max={Math.max(1, maxStake)} prefix="$" disabled={stakeLocked} onChange={setStake}/>
+              <Stepper label={`${sideLabel} STAKE`} value={bet.amount} step={0.10} min={MIN_STAKE_USD} max={Math.max(MIN_STAKE_USD, maxStake)} prefix="$" disabled={stakeLocked} onChange={setStake}/>
             <div className="pump-stake-shortcuts" aria-label={`${sideLabel} demo stake shortcuts`}>
-              {[1, 5, 10].map((amount) => <button key={amount} type="button" disabled={stakeLocked} aria-label={`${sideLabel} increase stake ${amount} USD`} onClick={() => { const nv = clamp(bet.amount + amount, 1, maxStake); setStake(nv); }} className="pump-stake-chip">+{amount}</button>)}
+              {[1, 5, 10].map((amount) => <button key={amount} type="button" disabled={stakeLocked} aria-label={`${sideLabel} increase stake ${amount} USD`} onClick={() => { const nv = clamp(bet.amount + amount, MIN_STAKE_USD, maxStake); setStake(nv); }} className="pump-stake-chip">+{amount}</button>)}
             </div>
               </div>
-            <ActionButton side={side} phase={phase} bet={bet} otherPlaced={other.placed} multiplier={multiplier} active={activeSide === side} affordable={bet.amount >= 1 && bet.amount <= 500 && bet.amount <= balance} onPlace={() => onPlace(side)} onCancel={() => onCancel(side)} onCashout={() => onCashout(side)}/>
+            <ActionButton side={side} phase={phase} bet={bet} otherPlaced={other.placed} multiplier={multiplier} active={activeSide === side} affordable={isValidStake(bet.amount) && bet.amount <= balance} onPlace={() => onPlace(side)} onCancel={() => onCancel(side)} onCashout={() => onCashout(side)}/>
             </div>
             {panelModes[side] === "auto" && (<div className="pump-auto-field">
                 <div className="pump-auto-heading"><span>AUTO CASH-OUT</span><button type="button" role="switch" aria-checked={bet.autoEnabled} aria-label={`${sideLabel} auto cash-out`} onClick={() => onUpdate(side, { autoEnabled: !bet.autoEnabled })} className="pump-auto-switch">{bet.autoEnabled ? "ON" : "OFF"}</button></div>
-                <div className="pump-auto-input"><button type="button" className="pump-auto-step" aria-label={`${sideLabel} decrease auto cash-out`} disabled={!bet.autoEnabled} onClick={() => onUpdate(side, { autoCashout: clamp(+(bet.autoCashout - .5).toFixed(2), 1.1, 1000) })}><Minus size={13}/></button><EditableValue ariaLabel={`${sideLabel} auto cash-out multiplier`} value={bet.autoCashout} min={1.1} max={1000} decimals={2} suffix="×" disabled={!bet.autoEnabled} onCommit={(v) => onUpdate(side, { autoCashout: v })}/><button type="button" className="pump-auto-step" aria-label={`${sideLabel} increase auto cash-out`} disabled={!bet.autoEnabled} onClick={() => onUpdate(side, { autoCashout: clamp(+(bet.autoCashout + .5).toFixed(2), 1.1, 1000) })}><Plus size={13}/></button></div>
+                <div className="pump-auto-input"><button type="button" className="pump-auto-step" aria-label={`${sideLabel} decrease auto cash-out`} disabled={!bet.autoEnabled} onClick={() => onUpdate(side, { autoCashout: clamp(+(bet.autoCashout - .5).toFixed(2), 1.1, MAX_MULTIPLIER) })}><Minus size={13}/></button><EditableValue ariaLabel={`${sideLabel} auto cash-out multiplier`} value={bet.autoCashout} min={1.1} max={MAX_MULTIPLIER} decimals={2} suffix="×" disabled={!bet.autoEnabled} onCommit={(v) => onUpdate(side, { autoCashout: v })}/><button type="button" className="pump-auto-step" aria-label={`${sideLabel} increase auto cash-out`} disabled={!bet.autoEnabled} onClick={() => onUpdate(side, { autoCashout: clamp(+(bet.autoCashout + .5).toFixed(2), 1.1, MAX_MULTIPLIER) })}><Plus size={13}/></button></div>
               </div>)}
           </section>);
         })}

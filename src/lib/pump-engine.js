@@ -11,7 +11,13 @@ export const emptyBet = (amount = 25, autoCashout = 5) => ({
 /** Fixed house edge honoured by the round generator. */
 export const HOUSE_EDGE = 0.03;
 /** Hard cap so the tail stays renderable. */
-export const MAX_MULTIPLIER = 250;
+export const MAX_MULTIPLIER = 10_000;
+export const MIN_STAKE_USD = 0.10;
+export const MAX_STAKE_USD = 100;
+export const roundUsd = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
+export const isValidStake = (value) => Number.isFinite(value) &&
+    value >= MIN_STAKE_USD && value <= MAX_STAKE_USD &&
+    Math.abs(value - roundUsd(value)) < 1e-9;
 /**
  * Round outcome drawn straight from the seed so that
  *   P(peak multiplier >= m) = (1 - HOUSE_EDGE) / m
@@ -40,7 +46,7 @@ export function rollRound(seed) {
     }
     let bestT = 1500;
     let bestAbs = -1;
-    for (let t = 250; t <= 45000; t += 4) {
+    for (let t = 250; t <= 90000; t += 4) {
         const v = marketValue(t, seed);
         if (sideOf(v) !== side)
             continue;
@@ -91,9 +97,13 @@ export function marketValue(elapsedMs, seed) {
         Math.sin(t * 2.7 + p2) * 0.26 +
         Math.sin(t * 5.1 + p3) * 0.12 +
         bias * Math.sin(t * 0.45);
-    return wave * amp;
+    // Preserve the original first 45 seconds. Rare, long rounds need a
+    // growing tail to make the configured 10,000x ceiling reachable.
+    const tail = Math.pow(2, Math.max(0, t - 45) / 3);
+    const value = wave * amp * tail;
+    return Math.max(1 - MAX_MULTIPLIER, Math.min(MAX_MULTIPLIER - 1, value));
 }
-export const multiplierFrom = (v) => 1 + Math.abs(v);
+export const multiplierFrom = (v) => Math.min(MAX_MULTIPLIER, 1 + Math.abs(v));
 export const sideOf = (v) => (v >= 0 ? "pump" : "dump");
 /**
  * Deterministic outcome of a round, derived from its seed only.
@@ -107,7 +117,7 @@ export const MAX_PAYOUT_USD = 50_000;
 export function cappedPayout(stake, multiplier) {
     if (!Number.isFinite(stake) || !Number.isFinite(multiplier) || stake <= 0 || multiplier < 0)
         return 0;
-    return Math.min(MAX_PAYOUT_USD, stake * multiplier);
+    return roundUsd(Math.min(MAX_PAYOUT_USD, stake * Math.min(MAX_MULTIPLIER, multiplier)));
 }
 export const LEAK_TIERS = [
     { id: 1, name: "WHISPER", usd: 5, threshold: 1.5, probability: 0.4 },

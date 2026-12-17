@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { playBetClick, playCancelClick, playCashout, playCrash, playRoundStart, setSfxMuted, installAudioLifecycle } from "@/lib/sfx";
-import { BETTING_MS, cappedPayout, BOT_NAMES, CHAT_LINES, CRASHED_MS, HINTS, emptyBet, hashSeed, marketValue, mulberry, multiplierFrom, rollRound, roundOutcome, sideOf, } from "@/lib/pump-engine";
+import { BETTING_MS, cappedPayout, MIN_STAKE_USD, MAX_STAKE_USD, MAX_MULTIPLIER, isValidStake, roundUsd, BOT_NAMES, CHAT_LINES, CRASHED_MS, HINTS, emptyBet, hashSeed, marketValue, mulberry, multiplierFrom, rollRound, roundOutcome, sideOf, } from "@/lib/pump-engine";
 let uid = 1;
 const nextId = () => uid++;
 export function usePumpGame() {
@@ -76,7 +76,7 @@ export function usePumpGame() {
         current.current = settled;
         sfx(playCashout);
         setState(settled);
-        setBalance((b) => b + payout);
+        setBalance((b) => roundUsd(b + payout));
         setLiveBets((prev) => prev.map((b) => (b.user === "You" && b.side === side ? { ...b, cashedAt: mult } : b)));
     }, [sfx]);
     const cashout = useCallback((side) => {
@@ -242,7 +242,7 @@ export function usePumpGame() {
                         id: nextId(),
                         user: BOT_NAMES[Math.floor(r() * BOT_NAMES.length)],
                         side: (r() > 0.5 ? "pump" : "dump"),
-                        amount: Math.round(5 + r() * 495),
+                        amount: Math.round(5 + r() * (MAX_STAKE_USD - 5)),
                         cashedAt: null,
                     },
                     ...prev,
@@ -273,10 +273,10 @@ export function usePumpGame() {
         const other = side === "pump" ? dumpRef.current : pumpRef.current;
         if (state.placed || other.placed)
             return;
-        if (state.amount > balance)
+        if (!isValidStake(state.amount) || state.amount > balance)
             return;
         sfx(() => playBetClick(side));
-        setBalance((b) => b - state.amount);
+        setBalance((b) => roundUsd(b - state.amount));
         const set = side === "pump" ? setPump : setDump;
         set({ ...state, placed: true, cashedAt: null, won: null });
         setLiveBets((prev) => [
@@ -291,13 +291,26 @@ export function usePumpGame() {
         if (!state.placed)
             return;
         sfx(playCancelClick);
-        setBalance((b) => b + state.amount);
+        setBalance((b) => roundUsd(b + state.amount));
         (side === "pump" ? setPump : setDump)({ ...state, placed: false });
         setLiveBets((prev) => prev.filter((b) => !(b.user === "You" && b.side === side)));
     }, [sfx]);
     const updateBet = useCallback((side, patch) => {
         const set = side === "pump" ? setPump : setDump;
-        set({ ...(side === "pump" ? pumpRef.current : dumpRef.current), ...patch });
+        const current = side === "pump" ? pumpRef : dumpRef;
+        const next = { ...current.current, ...patch };
+        if ("amount" in patch) {
+            if (phaseRef.current !== "betting" || pumpRef.current.placed || dumpRef.current.placed || !Number.isFinite(patch.amount))
+                return;
+            next.amount = roundUsd(Math.min(MAX_STAKE_USD, Math.max(MIN_STAKE_USD, patch.amount)));
+        }
+        if ("autoCashout" in patch) {
+            if (!Number.isFinite(patch.autoCashout))
+                return;
+            next.autoCashout = roundUsd(Math.min(MAX_MULTIPLIER, Math.max(1.1, patch.autoCashout)));
+        }
+        current.current = next;
+        set(next);
     }, []);
     const sendChat = useCallback((text) => {
         setChat((c) => [...c, { id: nextId(), user: "You", text }].slice(-60));
@@ -307,7 +320,7 @@ export function usePumpGame() {
     const spend = useCallback((cost) => {
         if (balanceRef.current < cost)
             return false;
-        balanceRef.current -= cost;
+        balanceRef.current = roundUsd(balanceRef.current - cost);
         setBalance(balanceRef.current);
         return true;
     }, []);

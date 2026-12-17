@@ -20,7 +20,7 @@ function BetColumn({ title, side, bets, }) {
               {b.user}
             </span>
             <span className="flex shrink-0 items-center gap-1 tabular-nums">
-              <span className="text-muted-foreground">${b.amount.toFixed(0)}</span>
+              <span className="text-muted-foreground">${b.amount.toFixed(2)}</span>
               {b.cashedAt !== null && (<span className={`rounded px-1 text-[9px] font-bold ${badge}`}>
                   {b.cashedAt.toFixed(2)}x
                 </span>)}

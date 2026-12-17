@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeft, BookOpen, ChevronRight, Eye, Fan, FlaskConical, HelpCircle, Home, MessageCircle, ShieldCheck, Sparkles, User, Volume2, VolumeX, X } from "lucide-react";
 import { setSfxMuted, unlockAudio, primeAudio } from "@/lib/sfx";
 import { usePumpGame } from "@/hooks/use-pump-game";
-import { HOUSE_EDGE, MAX_MULTIPLIER, generateLeak, hashSeed, } from "@/lib/pump-engine";
+import { HOUSE_EDGE, MAX_MULTIPLIER, MIN_STAKE_USD, MAX_STAKE_USD, generateLeak, hashSeed, } from "@/lib/pump-engine";
 import { simulateRounds } from "@/lib/leak-sim";
 import { useSystemReducedMotion } from "@/hooks/use-reduced-motion";
 import { HistoryBar } from "@/components/game/HistoryBar";
@@ -585,7 +585,7 @@ function Game() {
                           <li>
                             Configured round-generator target house edge: {(HOUSE_EDGE * 100).toFixed(0)}%. Intended reach probability: {(1 - HOUSE_EDGE).toFixed(2)}/m; the payout cap may reduce actual RTP, which has not been independently verified.
                           </li>
-                          <li>Maximum multiplier is {MAX_MULTIPLIER}x. Leak purchases are never refunded.</li>
+                          <li>Stake range: ${MIN_STAKE_USD.toFixed(2)}–${MAX_STAKE_USD}. Maximum multiplier is {MAX_MULTIPLIER.toLocaleString("en-US")}x. Leak purchases are never refunded.</li>
                           <li>Balance and TOTAL BET update the instant a round settles.</li>
                         </ul>
                       </div>
