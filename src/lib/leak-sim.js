@@ -1,10 +1,10 @@
-import { LEAK_TIERS, cappedPayout, generateLeak, mulberry, roundOutcome, } from "@/lib/pump-engine";
+import { LEAK_TIERS, settledPayout, generateLeak, mulberry, roundOutcome, } from "./pump-engine.js";
 /**
  * Fully deterministic test-mode simulation: the same seed + round count always
  * reproduces the same scenario selections, hinted sides and outcomes.
  *
  * Strategy simulated: bet `stake` on the hinted side and cash out at
- * `cashout`x when the round's final side matches the hint.
+ * `cashout`x on the first touch by the hinted side.
  */
 export function simulateRounds(seed, rounds, opts = {}) {
     const stake = opts.stake ?? 25;
@@ -24,10 +24,9 @@ export function simulateRounds(seed, rounds, opts = {}) {
         const scenario = leak.scenario;
         const correct = leak.hits;
         const hintedSide = leak.side;
-        // payoff: leak cost always paid, stake returned at `cashout`x only if the
-        // hinted side actually won and the round reached that multiplier
-        const won = hintedSide === outcome.side && outcome.multiplier >= cashout;
-        const roundNet = -tier.usd - stake + (won ? cappedPayout(stake, cashout) : 0);
+        // The fee is paid even if the named side misses the selected target.
+        const won = (hintedSide === "pump" ? outcome.pumpPeak : outcome.dumpPeak) >= Math.round(100 * cashout);
+        const roundNet = -tier.usd - stake + (won ? settledPayout(stake, cashout, rand()) : 0);
         net += roundNet;
         multSum += outcome.multiplier;
         if (outcome.side === "pump")
@@ -35,7 +34,7 @@ export function simulateRounds(seed, rounds, opts = {}) {
         const s = stats.get(tier.name) ??
             { tier: tier.name, rounds: 0, statedAccuracy: 0, observedAccuracy: 0, net: 0 };
         s.rounds++;
-        s.statedAccuracy += accuracy;
+        s.statedAccuracy += 100 * tier.probability;
         s.observedAccuracy += correct ? 1 : 0;
         s.net += roundNet;
         stats.set(tier.name, s);

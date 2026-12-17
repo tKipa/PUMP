@@ -1,3 +1,5 @@
+import { drawMarket, MAX_MULTIPLIER, TARGET_RTP } from "./directional-market.js";
+export { MAX_MULTIPLIER };
 export const BETTING_MS = 6000;
 export const CRASHED_MS = 3000;
 export const emptyBet = (amount = 25, autoCashout = 5) => ({
@@ -8,65 +10,15 @@ export const emptyBet = (amount = 25, autoCashout = 5) => ({
     cashedAt: null,
     won: null,
 });
-/** Fixed house edge honoured by the round generator. */
 export const HOUSE_EDGE = 0.03;
-/** Hard cap so the tail stays renderable. */
-export const MAX_MULTIPLIER = 10_000;
 export const MIN_STAKE_USD = 0.10;
 export const MAX_STAKE_USD = 100;
 export const roundUsd = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
 export const isValidStake = (value) => Number.isFinite(value) &&
     value >= MIN_STAKE_USD && value <= MAX_STAKE_USD &&
     Math.abs(value - roundUsd(value)) < 1e-9;
-/**
- * Round outcome drawn straight from the seed so that
- *   P(peak multiplier >= m) = (1 - HOUSE_EDGE) / m
- * which is exactly a 3% edge for any cashout target m, and
- *   P(side = S and multiplier >= m) = 0.5 * (1 - HOUSE_EDGE) / m.
- * The crash time is then solved against `marketValue` so the drawn side and
- * multiplier are what the player actually sees on the chart.
- */
 export function rollRound(seed) {
-    const r = mulberry(seed);
-    const u = r();
-    const side = r() > 0.5 ? "pump" : "dump";
-    const target = u >= 1 - HOUSE_EDGE ? 1 : Math.min(MAX_MULTIPLIER, (1 - HOUSE_EDGE) / u);
-    const want = target - 1;
-    if (want <= 0) {
-        // instant liquidation (probability = HOUSE_EDGE): crash while the market is
-        // still flat, so nothing above 1.00x is ever reached
-        let t = 900 + u * 300;
-        for (let s = 400; s <= 1400; s += 4) {
-            if (Math.abs(marketValue(s, seed)) < 0.03) {
-                t = s;
-                break;
-            }
-        }
-        return { side: sideOf(marketValue(t, seed)), multiplier: 1, durationMs: t };
-    }
-    let bestT = 1500;
-    let bestAbs = -1;
-    for (let t = 250; t <= 90000; t += 4) {
-        const v = marketValue(t, seed);
-        if (sideOf(v) !== side)
-            continue;
-        const abs = Math.abs(v);
-        if (abs >= want) {
-            // clamp the graded multiplier to the drawn target so the tail keeps the
-            // exact 0.97/m distribution despite the discrete time scan
-            return { side, multiplier: Math.min(multiplierFrom(v), target), durationMs: t };
-        }
-        if (abs > bestAbs) {
-            bestAbs = abs;
-            bestT = t;
-        }
-    }
-    const v = marketValue(bestT, seed);
-    return { side: sideOf(v), multiplier: multiplierFrom(v), durationMs: bestT };
-}
-/** Crash time of a round, consistent with `rollRound`. */
-export function rollCrashDuration(seed) {
-    return rollRound(seed).durationMs;
+    return drawMarket(mulberry(seed));
 }
 export function mulberry(a) {
     return function () {
@@ -84,25 +36,6 @@ export function hashSeed(seed) {
         out += Math.floor(r() * 16).toString(16);
     return out;
 }
-/** Oscillating market value around the pivot (0). Grows in amplitude over time. */
-export function marketValue(elapsedMs, seed) {
-    const r = mulberry(seed);
-    const p1 = r() * Math.PI * 2;
-    const p2 = r() * Math.PI * 2;
-    const p3 = r() * Math.PI * 2;
-    const bias = (r() - 0.5) * 0.6;
-    const t = elapsedMs / 1000;
-    const amp = Math.pow(1 + t * 0.55, 1.35) - 1;
-    const wave = Math.sin(t * 1.35 + p1) * 0.62 +
-        Math.sin(t * 2.7 + p2) * 0.26 +
-        Math.sin(t * 5.1 + p3) * 0.12 +
-        bias * Math.sin(t * 0.45);
-    // Preserve the original first 45 seconds. Rare, long rounds need a
-    // growing tail to make the configured 10,000x ceiling reachable.
-    const tail = Math.pow(2, Math.max(0, t - 45) / 3);
-    const value = wave * amp * tail;
-    return Math.max(1 - MAX_MULTIPLIER, Math.min(MAX_MULTIPLIER - 1, value));
-}
 export const multiplierFrom = (v) => Math.min(MAX_MULTIPLIER, 1 + Math.abs(v));
 export const sideOf = (v) => (v >= 0 ? "pump" : "dump");
 /**
@@ -110,7 +43,7 @@ export const sideOf = (v) => (v >= 0 ? "pump" : "dump");
  * Lets a leak bought pre-round be graded against the real result.
  */
 export function roundOutcome(seed) {
-    return rollRound(seed);
+    return drawMarket(mulberry(seed), false);
 }
 export const MAX_PAYOUT_USD = 50_000;
 /** Maximum gross return per individual bet, including the stake. */
@@ -119,34 +52,30 @@ export function cappedPayout(stake, multiplier) {
         return 0;
     return roundUsd(Math.min(MAX_PAYOUT_USD, stake * Math.min(MAX_MULTIPLIER, multiplier)));
 }
+// The signal is slightly biased only when exactly one side reaches the tier.
+function leakTier(id, name, usd, threshold, bias) {
+    const m = threshold;
+    const exactlyOne = TARGET_RTP * (2 * m / (1 + m * m)) * (1 - 1 / (m * m));
+    return { id, name, usd, threshold, bias, probability: TARGET_RTP / m + bias * exactlyOne };
+}
 export const LEAK_TIERS = [
-    { id: 1, name: "WHISPER", usd: 5, threshold: 1.5, probability: 0.4 },
-    { id: 2, name: "DESK TIP", usd: 10, threshold: 2.0, probability: 0.3 },
+    leakTier(1, "WHISPER", 5, 1.5, 0.005),
+    leakTier(2, "DESK TIP", 10, 2, 0.01),
 ];
-/**
- * Chance the leak names the winning side. Chosen so the claim
- * "side S moves beyond `threshold`x" is true exactly `probability` of the time
- * given the 3%-edge round distribution:
- *   probability = accuracy * (1 - HOUSE_EDGE) / threshold
- */
-export const leakDirectionAccuracy = (t) => Math.min(1, (t.probability * t.threshold) / (1 - HOUSE_EDGE));
-/**
- * Generate a leak for a round whose outcome is already committed.
- * Deterministic when `rand` is seeded.
- */
 export function generateLeak(rand, tier, outcome) {
-    const rightSide = rand() < leakDirectionAccuracy(tier);
-    const side = rightSide ? outcome.side : outcome.side === "pump" ? "dump" : "pump";
-    const pool = HINTS.filter((h) => h.side === side);
-    const scenario = pool[Math.floor(rand() * pool.length)];
-    return {
-        tier,
-        side,
-        threshold: tier.threshold,
-        accuracy: Math.round(tier.probability * 100),
-        scenario,
-        hits: side === outcome.side && outcome.multiplier >= tier.threshold,
-    };
+    const pump = outcome.pumpPeak >= Math.round(tier.threshold * 100);
+    const dump = outcome.dumpPeak >= Math.round(tier.threshold * 100);
+    const side = rand() < 0.5 + tier.bias * (Number(pump) - Number(dump)) ? "pump" : "dump";
+    const pool = HINTS.filter(h => h.side === side);
+    return { tier, side, threshold: tier.threshold, accuracy: Math.round(100 * tier.probability),
+        scenario: pool[Math.floor(rand() * pool.length)], hits: side === "pump" ? pump : dump };
+}
+
+// An independent, hidden uniform draw settles fractional cents without a rounding edge.
+export function settledPayout(stake, multiplier, roundingDraw) {
+    const product = Math.round(stake * 100) * Math.round(multiplier * 100);
+    const cents = Math.floor(product / 100) + Number(roundingDraw * 100 < product % 100);
+    return Math.min(MAX_PAYOUT_USD, cents / 100);
 }
 export const BOT_NAMES = [
     "whale_kirk",

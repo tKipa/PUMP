@@ -1,369 +1,128 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { playBetClick, playCancelClick, playCashout, playCrash, playRoundStart, setSfxMuted, installAudioLifecycle } from "@/lib/sfx";
-import { BETTING_MS, cappedPayout, MIN_STAKE_USD, MAX_STAKE_USD, MAX_MULTIPLIER, isValidStake, roundUsd, BOT_NAMES, CHAT_LINES, CRASHED_MS, HINTS, emptyBet, hashSeed, marketValue, mulberry, multiplierFrom, rollRound, roundOutcome, sideOf, } from "@/lib/pump-engine";
+import { BOT_NAMES, CHAT_LINES, emptyBet, MAX_MULTIPLIER, MAX_STAKE_USD, MIN_STAKE_USD, roundUsd } from "@/lib/pump-engine";
+import { localDemo, newPlayer } from "@/lib/demo-table";
+import { installAudioLifecycle, playBetClick, playCancelClick, playCashout, playCrash, playRoundStart, setSfxMuted } from "@/lib/sfx";
+
+const serverMode = import.meta.env.DEV || import.meta.env.MODE === "table";
+const initial = { phase: "connecting", roundId: 0, value: 0, countdown: 0, elapsed: 0,
+    history: [], balance: 2500, ticket: null, leak: null };
 let uid = 1;
-const nextId = () => uid++;
+
 export function usePumpGame() {
-    const [phase, setPhase] = useState("betting");
-    const [countdown, setCountdown] = useState(BETTING_MS);
-    const [value, setValue] = useState(0);
+    const [view, setView] = useState(initial);
+    const [error, setError] = useState("");
+    const latest = useRef(initial);
+    const local = useRef(null);
+    const wallet = useRef(null);
+    const queue = useRef(Promise.resolve());
+    const [fixedSeed, setFixedSeed] = useState(null);
     const [points, setPoints] = useState([{ t: 0, v: 0 }]);
-    const pointsRef = useRef([{ t: 0, v: 0 }]);
-    const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e9));
-    // seed of the upcoming round, committed during betting so a pre-round leak
-    // can be graded against the real outcome
-    const [pendingSeed, setPendingSeed] = useState(() => Math.floor(Math.random() * 1e9));
-    const [history, setHistory] = useState([]);
-    const [balance, setBalance] = useState(2500);
-    const [pump, setPump] = useState(() => emptyBet(25, 5));
-    const [dump, setDump] = useState(() => emptyBet(25, 3));
-    const [liveBets, setLiveBets] = useState([]);
-    const [hint, setHint] = useState(null);
+    const [drafts, setDrafts] = useState(() => ({ pump: emptyBet(25, 5), dump: emptyBet(25, 3) }));
+    const [bots, setBots] = useState([]);
     const [chat, setChat] = useState([]);
-    const [muted, setMuted] = useState(false);
-    const mutedRef = useRef(muted);
-    mutedRef.current = muted;
-    /** play an SFX only when sound is on */
-    const sfx = useCallback((fn) => {
-        if (!mutedRef.current)
-            fn();
-    }, []);
+    const [muted, setMuted] = useState(() => window.localStorage.getItem("pump.muted") === "1");
+    const mute = useRef(muted);
+    mute.current = muted;
     useEffect(() => installAudioLifecycle(), []);
-    // restore + persist the mute preference
-    useEffect(() => {
-        if (typeof window === "undefined")
-            return;
-        const saved = window.localStorage.getItem("pump.muted");
-        if (saved === "0")
-            setMuted(false);
-        else if (saved === "1")
-            setMuted(true);
-    }, []);
     useEffect(() => {
         setSfxMuted(muted);
-        if (typeof window === "undefined")
-            return;
         window.localStorage.setItem("pump.muted", muted ? "1" : "0");
     }, [muted]);
-    const startedAt = useRef(0);
-    const seedRef = useRef(seed);
-    seedRef.current = seed;
-    const crashMs = useRef(4000);
-    const crashMultRef = useRef(1);
-    const pendingSeedRef = useRef(pendingSeed);
-    pendingSeedRef.current = pendingSeed;
-    // test mode: a fixed seed makes every round (and its leak roll) reproducible
-    const [fixedSeed, setFixedSeedState] = useState(null);
-    const seedRng = useRef(null);
-    const nextSeedValue = () => Math.floor((seedRng.current ? seedRng.current() : Math.random()) * 1e9);
-    const setFixedSeed = useCallback((s) => {
-        setFixedSeedState(s);
-        seedRng.current = s === null ? null : mulberry(s);
-        const first = s === null ? Math.floor(Math.random() * 1e9) : Math.floor(seedRng.current() * 1e9);
-        setPendingSeed(first);
-        pendingSeedRef.current = first;
-    }, []);
-    const raf = useRef(null);
-    const phaseRef = useRef("betting");
-    phaseRef.current = phase;
-    const settle = useCallback((side, mult, state, setState) => {
-        const current = side === "pump" ? pumpRef : dumpRef;
-        // Prevent duplicate manual/auto settlement before React commits.
-        if (!current.current.placed || current.current.cashedAt !== null || !state.placed || state.cashedAt !== null)
-            return;
-        const payout = cappedPayout(state.amount, mult);
-        const settled = { ...state, cashedAt: mult, won: payout };
-        current.current = settled;
-        sfx(playCashout);
-        setState(settled);
-        setBalance((b) => roundUsd(b + payout));
-        setLiveBets((prev) => prev.map((b) => (b.user === "You" && b.side === side ? { ...b, cashedAt: mult } : b)));
-    }, [sfx]);
-    const cashout = useCallback((side) => {
-        if (phaseRef.current !== "running")
-            return;
-        const v = valueRef.current;
-        if (sideOf(v) !== side)
-            return;
-        const mult = multiplierFrom(v);
-        if (side === "pump")
-            settle("pump", mult, pumpRef.current, setPump);
-        else
-            settle("dump", mult, dumpRef.current, setDump);
-    }, [settle]);
-    const valueRef = useRef(0);
-    const pumpRef = useRef(pump);
-    const dumpRef = useRef(dump);
-    pumpRef.current = pump;
-    dumpRef.current = dump;
-    // ---- round lifecycle -------------------------------------------------
-    const startRound = useCallback(() => {
-        const s = pendingSeedRef.current;
-        setSeed(s);
-        seedRef.current = s;
-        const rolled = rollRound(s);
-        crashMs.current = rolled.durationMs;
-        crashMultRef.current = rolled.multiplier;
-        startedAt.current = performance.now();
-        setPoints([{ t: 0, v: 0 }]);
-        pointsRef.current = [{ t: 0, v: 0 }];
-        setValue(0);
-        valueRef.current = 0;
-        setHint(null);
-        setPhase("running");
-        sfx(playRoundStart);
-    }, [sfx]);
-    const endRound = useCallback(() => {
-        const v = valueRef.current;
-        const mult = multiplierFrom(v);
-        const curve = pointsRef.current.slice();
-        const durationMs = curve.length ? curve[curve.length - 1].t : 0;
-        setPhase("crashed");
-        sfx(playCrash);
-        setHistory((h) => [
-            {
-                side: sideOf(v),
-                multiplier: mult,
-                id: nextId(),
-                curve,
-                durationMs,
-                seed: seedRef.current,
-                endedAt: Date.now(),
-            },
-            ...h,
-        ].slice(0, 50));
-    }, [sfx]);
-    const beginBetting = useCallback(() => {
-        setPendingSeed(nextSeedValue());
-        setPump((b) => ({ ...b, placed: false, cashedAt: null, won: null }));
-        setDump((b) => ({ ...b, placed: false, cashedAt: null, won: null }));
-        setLiveBets([]);
-        setPhase("betting");
-        setCountdown(BETTING_MS);
-        setPoints([{ t: 0, v: 0 }]);
-        pointsRef.current = [{ t: 0, v: 0 }];
-        setValue(0);
-        valueRef.current = 0;
-        if (Math.random() < 0.55) {
-            const h = HINTS[Math.floor(Math.random() * HINTS.length)];
-            const conf = [51, 53, 55][Math.floor(Math.random() * 3)];
-            setTimeout(() => setHint({ ...h, confidence: conf }), 900);
-            setTimeout(() => setHint(null), 4900);
+
+    const sync = useCallback(async cmd => {
+        const before = latest.current, historyId = before.history[0]?.id ?? 0;
+        let next;
+        if (serverMode) {
+            const res = await fetch("/api/pump", { method: cmd ? "POST" : "GET", cache: "no-store",
+                headers: { "Content-Type": "application/json", "X-History-Id": String(historyId) },
+                body: cmd ? JSON.stringify(cmd) : undefined });
+            if (!res.ok) throw Error("Table unavailable");
+            next = await res.json();
+        } else {
+            const now = performance.now();
+            local.current ??= localDemo(now);
+            wallet.current ??= newPlayer();
+            if (cmd) local.current.table.act(wallet.current, cmd, now);
+            next = local.current.table.view(wallet.current, now, historyId);
+        }
+        const old = latest.current;
+        next.history ??= old.history;
+        if (!mute.current) {
+            if (old.phase !== next.phase && next.phase === "running") playRoundStart();
+            if (old.phase !== next.phase && next.phase === "crashed") playCrash();
+            if (!old.ticket && next.ticket) playBetClick(next.ticket.side);
+            if (old.ticket && !next.ticket && old.roundId === next.roundId) playCancelClick();
+            if (next.ticket?.cashedAt != null && old.ticket?.cashedAt == null) playCashout();
+        }
+        latest.current = next;
+        setView(next);
+        setError("");
+        if (next.roundId !== old.roundId) {
+            setBots([]);
+            setPoints([{ t: 0, v: 0 }]);
+        }
+        if (next.phase === "crashed" && next.history[0]) setPoints(next.history[0].curve);
+        if (next.phase === "running") {
+            setPoints(prev => [...(prev.length > 1200 ? prev.filter((_, i) => i % 2 === 0) : prev),
+                { t: next.elapsed, v: next.value }]);
+            const side = next.value > 0 ? "pump" : next.value < 0 ? "dump" : null;
+            setBots(prev => prev.map(b => b.side === side && b.cashedAt === null &&
+                Math.random() < 0.006 * (1 + Math.abs(next.value))
+                ? { ...b, cashedAt: 1 + Math.abs(next.value) } : b));
         }
     }, []);
-    // betting countdown
+    // Serialize reads and actions so an older response cannot undo a settlement.
+    const refresh = useCallback(cmd => {
+        queue.current = queue.current.then(() => sync(cmd)).catch(() => {
+            setError("Connection lost. Reconnecting to the demo table…");
+        });
+        return queue.current;
+    }, [sync]);
     useEffect(() => {
-        if (phase !== "betting")
-            return;
-        const started = performance.now();
-        const i = window.setInterval(() => {
-            const left = BETTING_MS - (performance.now() - started);
-            if (left <= 0) {
-                setCountdown(0);
-                window.clearInterval(i);
-                startRound();
-            }
-            else
-                setCountdown(left);
-        }, 80);
-        return () => window.clearInterval(i);
-    }, [phase, startRound]);
-    // crashed -> betting
-    useEffect(() => {
-        if (phase !== "crashed")
-            return;
-        const t = window.setTimeout(beginBetting, CRASHED_MS);
-        return () => window.clearTimeout(t);
-    }, [phase, beginBetting]);
-    // running loop
-    useEffect(() => {
-        if (phase !== "running")
-            return;
-        const loop = () => {
-            const elapsed = performance.now() - startedAt.current;
-            if (elapsed >= crashMs.current) {
-                // land the line exactly on the drawn crash multiplier
-                const t = crashMs.current;
-                const raw = marketValue(t, seed);
-                const sign = raw < 0 ? -1 : 1;
-                const finalV = sign * Math.max(0, crashMultRef.current - 1);
-                valueRef.current = finalV;
-                setValue(finalV);
-                const fin = pointsRef.current.slice();
-                fin.push({ t, v: finalV });
-                pointsRef.current = fin;
-                setPoints(fin);
-                endRound();
-                return;
-            }
-            const v = marketValue(elapsed, seed);
-            valueRef.current = v;
-            setValue(v);
-            const prevPts = pointsRef.current;
-            // keep the whole round (from 0) so the line always starts at round start;
-            // thin older points instead of dropping them
-            const nextPts = prevPts.length > 1200 ? prevPts.filter((_, i) => i === 0 || i % 2 === 1) : prevPts.slice();
-            nextPts.push({ t: elapsed, v });
-            pointsRef.current = nextPts;
-            setPoints(nextPts);
-            const mult = multiplierFrom(v);
-            const side = sideOf(v);
-            const mine = side === "pump" ? pumpRef.current : dumpRef.current;
-            if (mine.placed && mine.cashedAt === null && mine.autoEnabled && mult >= mine.autoCashout) {
-                settle(side, mult, mine, side === "pump" ? setPump : setDump);
-            }
-            // bots cash out
-            setLiveBets((prev) => prev.map((b) => {
-                if (b.cashedAt !== null || b.user === "You" || b.side !== side)
-                    return b;
-                if (Math.random() < 0.006 * mult)
-                    return { ...b, cashedAt: mult };
-                return b;
-            }));
-            raf.current = requestAnimationFrame(loop);
+        let stopped = false, timer;
+        const poll = async () => {
+            await refresh();
+            if (!stopped) timer = setTimeout(poll, serverMode ? 80 : 24);
         };
-        raf.current = requestAnimationFrame(loop);
-        return () => {
-            if (raf.current)
-                cancelAnimationFrame(raf.current);
-        };
-    }, [phase, seed, endRound, settle]);
-    // bots joining during betting
+        poll();
+        return () => { stopped = true; clearTimeout(timer); };
+    }, [refresh]);
     useEffect(() => {
-        if (phase !== "betting")
-            return;
-        const i = window.setInterval(() => {
-            setLiveBets((prev) => {
-                if (prev.length > 22)
-                    return prev;
-                const r = mulberry(Math.floor(Math.random() * 1e9));
-                return [
-                    {
-                        id: nextId(),
-                        user: BOT_NAMES[Math.floor(r() * BOT_NAMES.length)],
-                        side: (r() > 0.5 ? "pump" : "dump"),
-                        amount: Math.round(5 + r() * (MAX_STAKE_USD - 5)),
-                        cashedAt: null,
-                    },
-                    ...prev,
-                ];
-            });
-        }, 320);
-        return () => window.clearInterval(i);
-    }, [phase]);
-    // ambient chat
+        if (view.phase !== "betting") return;
+        const timer = setInterval(() => setBots(prev => prev.length >= 22 ? prev : [{
+            id: uid++, user: BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)],
+            side: Math.random() < 0.5 ? "pump" : "dump", cashedAt: null,
+            amount: Math.round(5 + Math.random() * (MAX_STAKE_USD - 5)),
+        }, ...prev]), 320);
+        return () => clearInterval(timer);
+    }, [view.phase]);
     useEffect(() => {
-        const i = window.setInterval(() => {
-            setChat((c) => [
-                ...c,
-                {
-                    id: nextId(),
-                    user: BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)],
-                    text: CHAT_LINES[Math.floor(Math.random() * CHAT_LINES.length)],
-                },
-            ].slice(-60));
-        }, 2600 + Math.random() * 2000);
-        return () => window.clearInterval(i);
+        const timer = setInterval(() => setChat(prev => [...prev, { id: uid++,
+            user: BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)],
+            text: CHAT_LINES[Math.floor(Math.random() * CHAT_LINES.length)] }].slice(-60)), 3500);
+        return () => clearInterval(timer);
     }, []);
-    // ---- player actions ---------------------------------------------------
-    const placeBet = useCallback((side) => {
-        if (phaseRef.current !== "betting")
-            return;
-        const state = side === "pump" ? pumpRef.current : dumpRef.current;
-        const other = side === "pump" ? dumpRef.current : pumpRef.current;
-        if (state.placed || other.placed)
-            return;
-        if (!isValidStake(state.amount) || state.amount > balance)
-            return;
-        sfx(() => playBetClick(side));
-        setBalance((b) => roundUsd(b - state.amount));
-        const set = side === "pump" ? setPump : setDump;
-        set({ ...state, placed: true, cashedAt: null, won: null });
-        setLiveBets((prev) => [
-            { id: nextId(), user: "You", side, amount: state.amount, cashedAt: null },
-            ...prev,
-        ]);
-    }, [balance, sfx]);
-    const cancelBet = useCallback((side) => {
-        if (phaseRef.current !== "betting")
-            return;
-        const state = side === "pump" ? pumpRef.current : dumpRef.current;
-        if (!state.placed)
-            return;
-        sfx(playCancelClick);
-        setBalance((b) => roundUsd(b + state.amount));
-        (side === "pump" ? setPump : setDump)({ ...state, placed: false });
-        setLiveBets((prev) => prev.filter((b) => !(b.user === "You" && b.side === side)));
-    }, [sfx]);
-    const updateBet = useCallback((side, patch) => {
-        const set = side === "pump" ? setPump : setDump;
-        const current = side === "pump" ? pumpRef : dumpRef;
-        const next = { ...current.current, ...patch };
-        if ("amount" in patch) {
-            if (phaseRef.current !== "betting" || pumpRef.current.placed || dumpRef.current.placed || !Number.isFinite(patch.amount))
-                return;
-            next.amount = roundUsd(Math.min(MAX_STAKE_USD, Math.max(MIN_STAKE_USD, patch.amount)));
-        }
-        if ("autoCashout" in patch) {
-            if (!Number.isFinite(patch.autoCashout))
-                return;
-            next.autoCashout = roundUsd(Math.min(MAX_MULTIPLIER, Math.max(1.1, patch.autoCashout)));
-        }
-        current.current = next;
-        set(next);
-    }, []);
-    const sendChat = useCallback((text) => {
-        setChat((c) => [...c, { id: nextId(), user: "You", text }].slice(-60));
-    }, []);
-    const balanceRef = useRef(balance);
-    balanceRef.current = balance;
-    const spend = useCallback((cost) => {
-        if (balanceRef.current < cost)
-            return false;
-        balanceRef.current = roundUsd(balanceRef.current - cost);
-        setBalance(balanceRef.current);
-        return true;
-    }, []);
-    const multiplier = multiplierFrom(value);
-    const activeSide = sideOf(value);
-    const nextOutcome = roundOutcome(pendingSeed);
-    const totalBet = (pump.placed ? pump.amount : 0) + (dump.placed ? dump.amount : 0);
-    return {
-        phase,
-        countdown,
-        value,
-        points,
-        multiplier,
-        activeSide,
-        history,
-        balance,
-        totalBet,
-        pump,
-        dump,
-        liveBets,
-        hint,
-        chat,
-        muted,
-        setMuted,
-        fairHash: hashSeed(seed),
-        /** seed of the round currently on screen — revealed, so the hash can be checked */
-        roundSeed: seed,
-        /** commitment published before the next round runs */
-        pendingHash: hashSeed(pendingSeed),
-        /** true side the upcoming round will settle on (used to grade leaks) */
-        nextSide: nextOutcome.side,
-        /** full committed outcome of the upcoming round */
-        nextOutcome,
-        pendingSeed,
-        fixedSeed,
-        setFixedSeed,
-        /** RNG for leak rolls — deterministic while a fixed seed is set */
-        leakRand: fixedSeed === null ? Math.random : mulberry(pendingSeed ^ 0x5eed),
-        placeBet,
-        cancelBet,
-        updateBet,
-        cashout,
-        sendChat,
-        spend,
+    const send = cmd => refresh({ ...cmd, roundId: view.roundId, id: crypto.randomUUID() });
+    function updateBet(side, patch) {
+        if (view.ticket || view.phase !== "betting") return;
+        const next = { ...drafts[side], ...patch };
+        next.amount = roundUsd(Math.max(MIN_STAKE_USD, Math.min(MAX_STAKE_USD, next.amount)));
+        next.autoCashout = roundUsd(Math.max(1.1, Math.min(MAX_MULTIPLIER, next.autoCashout)));
+        setDrafts(old => ({ ...old, [side]: next }));
+    }
+    const { ticket } = view;
+    return { ...view, error, serverMode, points, chat, muted, setMuted, fixedSeed, updateBet,
+        pump: ticket?.side === "pump" ? ticket : drafts.pump,
+        dump: ticket?.side === "dump" ? ticket : drafts.dump,
+        multiplier: 1 + Math.abs(view.value),
+        activeSide: view.value > 0 ? "pump" : view.value < 0 ? "dump" : null,
+        liveBets: ticket ? [{ ...ticket, id: "player", user: "You" }, ...bots] : bots,
+        cancelBet: side => send({ type: "cancel", side }),
+        cashout: side => send({ type: "cashout", side }),
+        placeBet: side => send({ ...drafts[side], side, type: "place" }),
+        buyLeak: tier => send({ type: "leak", tier: tier.id }),
+        sendChat: text => setChat(prev => [...prev, { user: "You", id: uid++, text }].slice(-60)),
+        fairHash: view.hash, pendingHash: view.hash, pendingSeed: view.seed, roundSeed: view.seed,
+        setFixedSeed: s => { if (local.current?.lock(s, performance.now())) { setFixedSeed(s); refresh(); } },
     };
 }

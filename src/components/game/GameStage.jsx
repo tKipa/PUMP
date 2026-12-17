@@ -28,7 +28,7 @@ export function GameStage({ phase, points, multiplier, activeSide, countdown, hi
             ? "Preparing next round."
             : phase === "crashed"
                 ? `Round crashed at ${displayedMultiplier} times.`
-                : `${activeSide === "pump" ? "Pump, above zero" : "Dump, below zero"}, ${displayedMultiplier} times.`);
+                : `${activeSide === null ? "At the pivot" : up ? "Pump, above zero" : "Dump, below zero"}, ${displayedMultiplier} times.`);
     }, [activeSide, countdown, displayedMultiplier, phase]);
     useEffect(() => {
         if (selectedPoint !== null && selectedPoint >= projected.length) {
@@ -55,7 +55,7 @@ export function GameStage({ phase, points, multiplier, activeSide, countdown, hi
         <div className="pump-market-number tabular-nums">{phase === "betting" ? `${(Math.max(0, countdown) / 1000).toFixed(1)}s` : `${displayedMultiplier}×`}</div>
         {phase === "betting" ? (<div className="pump-market-progress" role="progressbar" aria-label="Preparing next round" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(bettingProgress)}><div style={{ width: `${bettingProgress}%` }}/></div>) : phase === "crashed" ? <div className="pump-market-sub">Round complete</div> : null}
       </div>
-          {showChart && <div className="pump-market-chart relative min-h-0 flex-1 w-full outline-none focus-visible:ring-2 focus-visible:ring-ring" role="group" tabIndex={0} aria-label={`Live round chart. Current zone ${up ? "PUMP, above zero" : "DUMP, below zero"}. Multiplier ${displayedMultiplier} times.`} aria-describedby={chartInstructionsId} onFocus={() => setSelectedPoint((current) => projected.length ? current ?? projected.length - 1 : null)} onBlur={() => setSelectedPoint(null)} onKeyDown={(event) => {
+          {showChart && <div className="pump-market-chart relative min-h-0 flex-1 w-full outline-none focus-visible:ring-2 focus-visible:ring-ring" role="group" tabIndex={0} aria-label={`Live round chart. Current zone ${activeSide === null ? "pivot" : up ? "PUMP, above zero" : "DUMP, below zero"}. Multiplier ${displayedMultiplier} times.`} aria-describedby={chartInstructionsId} onFocus={() => setSelectedPoint((current) => projected.length ? current ?? projected.length - 1 : null)} onBlur={() => setSelectedPoint(null)} onKeyDown={(event) => {
                 if (projected.length === 0)
                     return;
                 if (event.key === "ArrowLeft") {
