@@ -1,5 +1,5 @@
 import { ArrowDownRight, ArrowUpRight, Minus, Plus } from "lucide-react";
-import { playStepTone } from "@/lib/sfx";
+import { playActionClick } from "@/lib/sfx";
 import { useEffect, useState } from "react";
 import { cappedPayout } from "@/lib/pump-engine";
 function clamp(v, min, max) {
@@ -50,7 +50,7 @@ function Stepper({ label, value, step, min, max, suffix, prefix, disabled, onCha
 
         <button type="button" aria-label={`Decrease ${label}`} title={`Decrease ${label}`} disabled={disabled} onClick={() => {
             const nv = clamp(+(value - step).toFixed(4), min, max);
-            playStepTone("down", (nv - min) / (max - min || 1), nv === value);
+
             onChange(nv);
         }} className="grid size-6 min-h-11 min-w-7 shrink-0 place-items-center rounded-md bg-secondary text-foreground transition-colors hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95 disabled:opacity-40 ">
           <Minus className="size-3.5"/>
@@ -58,7 +58,7 @@ function Stepper({ label, value, step, min, max, suffix, prefix, disabled, onCha
         <EditableValue ariaLabel={`${label} input`} value={value} min={min} max={max} decimals={2} prefix={prefix} suffix={suffix} disabled={disabled} onCommit={onChange}/>
         <button type="button" aria-label={`Increase ${label}`} title={`Increase ${label}`} disabled={disabled} onClick={() => {
             const nv = clamp(+(value + step).toFixed(4), min, max);
-            playStepTone("up", (nv - min) / (max - min || 1), nv === value);
+
             onChange(nv);
         }} className="grid size-6 min-h-11 min-w-7 shrink-0 place-items-center rounded-md bg-secondary text-foreground transition-colors hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95 disabled:opacity-40 ">
           <Plus className="size-3.5"/>
@@ -124,7 +124,7 @@ function ActionButton({ side, phase, bet, otherPlaced, multiplier, active, affor
             handler = () => { };
         }
     }
-    return (<button type="button" onClick={handler} disabled={disabled} aria-label={`${title} — ${sub}`} className={`${base} ${skin} min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`} style={style}>
+    return (<button type="button" onClick={() => { playActionClick(); handler(); }} disabled={disabled} aria-label={`${title} — ${sub}`} className={`${base} ${skin} min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`} style={style}>
       <span className="flex items-center gap-1.5">
         {isPump ? (<ArrowUpRight className="size-5 shrink-0" strokeWidth={3}/>) : (<ArrowDownRight className="size-5 shrink-0" strokeWidth={3}/>)}
         <span className={`font-display leading-none ${title.startsWith("+₾") ? "text-3xl" : "text-2xl"}`}>{title}</span>
@@ -161,7 +161,7 @@ export function BetPanel({ phase, balance, onUpdate, pump, dump, multiplier, act
               <div className="pump-bet-left">
               <Stepper label={`${sideLabel} STAKE`} value={bet.amount} step={5} min={1} max={Math.max(1, maxStake)} prefix="₾" disabled={stakeLocked} onChange={setStake}/>
             <div className="pump-stake-shortcuts" aria-label={`${sideLabel} demo stake shortcuts`}>
-              {[1, 5, 10].map((amount) => <button key={amount} type="button" disabled={stakeLocked} aria-label={`${sideLabel} increase stake ${amount} GEL`} onClick={() => { const nv = clamp(bet.amount + amount, 1, maxStake); playStepTone("up", (nv - 1) / (maxStake - 1 || 1), nv === bet.amount); setStake(nv); }} className="pump-stake-chip">+{amount}</button>)}
+              {[1, 5, 10].map((amount) => <button key={amount} type="button" disabled={stakeLocked} aria-label={`${sideLabel} increase stake ${amount} GEL`} onClick={() => { const nv = clamp(bet.amount + amount, 1, maxStake); setStake(nv); }} className="pump-stake-chip">+{amount}</button>)}
             </div>
               </div>
             <ActionButton side={side} phase={phase} bet={bet} otherPlaced={other.placed} multiplier={multiplier} active={activeSide === side} affordable={bet.amount >= 1 && bet.amount <= 500 && bet.amount <= balance} onPlace={() => onPlace(side)} onCancel={() => onCancel(side)} onCashout={() => onCashout(side)}/>

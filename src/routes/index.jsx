@@ -407,7 +407,7 @@ function Game() {
           {skins.map((item) => <button key={item.id} type="button" aria-pressed={skin === item.id} onClick={() => chooseSkin(item.id)}>{item.label}</button>)}
         </div>
 
-                    <MenuSwitch label="AUDIO" description="Ambient music and stepper tones." checked={audioOn} onToggle={toggleSound} icon={audioOn ? <Volume2 className="size-4 text-pump"/> : <VolumeX className="size-4 text-muted-foreground"/>}/>
+                    <MenuSwitch label="AUDIO" description="Calm ambient music and Pump/Dump button clicks." checked={audioOn} onToggle={toggleSound} icon={audioOn ? <Volume2 className="size-4 text-pump"/> : <VolumeX className="size-4 text-muted-foreground"/>}/>
                     <MenuSwitch label="ANIMATION" description="Turn off the live market line; the multiplier and countdown remain visible." checked={animationOn} onToggle={() => setReduceMotionPref(animationOn)} icon={<Sparkles className="size-4 text-pump-glow"/>}/>
                     <button type="button" onClick={() => {
                     setMenuOpen(false);

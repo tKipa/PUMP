@@ -873,29 +873,50 @@
 .pump-launch-wordmark { font-weight:700; font-size:23px; letter-spacing:-.7px; }
 
 /* V7.10 responsive desktop layout. Mobile rules and shared game state are unchanged. */
-@media (min-width: 1000px) and (orientation: landscape) {
+@media (hover: hover) and (pointer: fine), (min-width: 1000px) and (orientation: landscape) {
   .pump-shell {
     --desktop-sidebar: clamp(250px, 22vw, 360px);
     --desktop-gap: 8px;
-    --desktop-inset: 10px;
+    --desktop-inset: 8px;
+    --desktop-header-space: 72px;
     max-width: none;
     width: 100%;
   }
-  .pump-history { padding: 0 var(--desktop-inset) 5px; }
-  .pump-main-topbar, .pump-topbar { min-height: 52px; gap: 12px; }
-  .pump-shell[data-skin] .pump-brand { font-size: 32px; line-height: 1; }
-  .pump-main-topbar > div:last-child > div > div:first-child { font-size: 10px; }
-  .pump-main-topbar > div:last-child > div > div:last-child, .pump-topbar .money { font-size: 21px; }
-  .pump-history-scroll { margin-left: calc(var(--desktop-sidebar) + var(--desktop-gap)); gap: 6px; }
-  .pump-history-scroll .pump-history-chip { min-height: 32px; min-width: 64px; padding: 4px 9px; font-size: 12px; }
+  /* Header sits over the market column, not over the activity sidebar. */
+  .pump-shell > .pump-header {
+    position: absolute;
+    top: calc(env(safe-area-inset-top) + var(--desktop-inset));
+    left: calc(var(--desktop-inset) + var(--desktop-sidebar) + var(--desktop-gap));
+    right: var(--desktop-inset);
+    min-width: 0;
+    border-radius: 10px;
+  }
+  .pump-history { padding: 0 0 3px; border-bottom: 0; }
+  .pump-main-topbar {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+    min-height: 35px;
+    gap: 8px;
+    align-items: center;
+  }
+  .pump-main-topbar > .pump-brand { grid-column: 1; grid-row: 1; justify-self: start; margin: 0; }
+  .pump-shell[data-skin] .pump-main-topbar .pump-brand { font-size: 25px; line-height: 1; }
+  .pump-main-topbar > div:first-child { grid-column: 2; grid-row: 1; justify-self: center; }
+  .pump-main-topbar > div:last-child { grid-column: 3; grid-row: 1; justify-self: end; }
+  .pump-main-topbar .pump-history-toggle, .pump-main-topbar .pump-menu-toggle { width: 34px; height: 34px; }
+  .pump-main-topbar > div:last-child > div > div:first-child { font-size: 9px; }
+  .pump-main-topbar > div:last-child > div > div:last-child { font-size: 18px; }
+  .pump-history-scroll { margin-left: 0; gap: 5px; padding-bottom: 2px; }
+  .pump-history-scroll .pump-history-chip { min-height: 27px; min-width: 57px; padding: 3px 7px; font-size: 11px; }
+
   .pump-content {
     display: grid;
     grid-template-columns: var(--desktop-sidebar) minmax(0, 1fr);
-    grid-template-rows: minmax(300px, 1fr) auto;
-    grid-template-areas: 'activity market' 'activity controls';
+    grid-template-rows: var(--desktop-header-space) minmax(260px, 1fr) auto;
+    grid-template-areas: 'activity .' 'activity market' 'activity controls';
     align-content: stretch;
     align-items: stretch;
-    padding: 0 var(--desktop-inset) var(--desktop-inset);
+    padding: var(--desktop-inset);
     gap: var(--desktop-gap);
     overflow-y: auto;
     overflow-x: hidden;
@@ -911,8 +932,8 @@
     border-radius: 12px;
     overflow: hidden;
   }
-  .pump-activity-tabs { flex-shrink: 0; border-radius: 10px; margin-bottom: 6px; }
-  .pump-activity-tabs button { min-height: 36px; font-size: 11px; white-space: nowrap; padding-inline: 3px; }
+  .pump-activity-tabs { flex-shrink: 0; border-radius: 10px; margin-bottom: 5px; }
+  .pump-activity-tabs button { min-height: 34px; font-size: 11px; white-space: nowrap; padding-inline: 3px; }
   .pump-activity-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
   .pump-activity-body #panel-bets > .grid { grid-template-columns: minmax(0,1fr); gap: 8px; }
   .pump-activity-body #panel-bets li { font-size: 12px; padding-block: 3px; }
@@ -958,7 +979,7 @@
   .pump-bet-card .pump-side-action > span:first-child > span { font-size: 23px; }
   .pump-bet-card .pump-side-action > span:last-child { font-size: 11px; }
 }
-@media (min-width: 1000px) and (max-width: 1199px) and (orientation: landscape) {
+@media (hover: hover) and (pointer: fine) and (max-width: 1199px), (min-width: 1000px) and (max-width: 1199px) and (orientation: landscape) {
   .pump-shell { --desktop-sidebar: 250px; --desktop-inset: 7px; --desktop-gap: 6px; }
   .pump-bet-card { padding: 7px; gap: 5px; }
   .pump-bet-body { gap: 5px; }
@@ -966,4 +987,66 @@
   .pump-activity-tabs button { font-size: 10px; }
   .pump-activity-tabs button svg { width: 12px; }
   .pump-bet-card .pump-side-action > span:first-child > span { font-size: 18px; }
+}
+
+/* Desktop window resizing: keep the same composition regardless of orientation.
+   Only fine-pointer / hover devices get narrow-desktop overrides. */
+@media (hover: hover) and (pointer: fine) {
+  .pump-app { overflow-x: auto; justify-content: flex-start; }
+  .pump-shell { min-width: 520px; flex-shrink: 0; }
+  .pump-content > .pump-activity { grid-column: 1; }
+  .pump-main-topbar { grid-template-columns: auto minmax(30px, 1fr) auto; }
+  .pump-main-topbar > div:last-child { min-width: 0; }
+  .pump-market-frame > div:first-child { width: 100%; }
+}
+@media (hover: hover) and (pointer: fine) and (max-width: 999px) {
+  .pump-shell {
+    --desktop-sidebar: clamp(145px, 25vw, 240px);
+    --desktop-inset: 6px;
+    --desktop-gap: 6px;
+    --desktop-header-space: 69px;
+  }
+  .pump-content { grid-template-rows: var(--desktop-header-space) minmax(250px, 1fr) auto; }
+  .pump-shell[data-skin] .pump-main-topbar .pump-brand { font-size: 24px; }
+  .pump-main-topbar > div:last-child > div > div:last-child { font-size: 16px; }
+  .pump-shell[data-skin] .pump-market { padding: 9px 10px 5px; }
+  .pump-shell[data-skin] .pump-market .pump-market-number,
+  .pump-shell[data-skin] .pump-market[data-chart=true] .pump-market-center[data-phase=running] .pump-market-number { font-size: clamp(34px, 5.2vw, 60px); }
+  .pump-market-label { font-size: 12px; }
+  .pump-market-zone { font-size: 13px; }
+  .pump-market-tools .pump-leak-trigger, .pump-market-tools .pump-chat-trigger { font-size: 12px; }
+  .pump-market-tools .pump-demo-tag { font-size: 10px; }
+  .pump-activity-tabs { gap: 2px; padding: 2px; }
+  .pump-activity-tabs button { gap: 3px; padding-inline: 2px; }
+  .pump-activity-tabs button > span { min-width: 0; }
+  .pump-content > .pump-activity { padding: 5px; }
+  .pump-activity > p { font-size: 11px; line-height: 1.35; }
+  .pump-activity-body #panel-bets, .pump-activity-body #panel-board { padding: 6px; }
+  .pump-activity-body #panel-bets li { font-size: 11px; }
+  .pump-activity-body #panel-bets > div:first-child { flex-wrap: wrap; gap: 3px; letter-spacing: .04em; }
+  .pump-activity-body #panel-bets > .grid > div { min-width: 0; padding: 4px; }
+  .pump-bet-heading { grid-template-columns: minmax(0,1fr) auto; gap: 3px; }
+  .pump-bet-mode { grid-column: 1/-1; grid-row: 2; max-width: none; }
+  .pump-bet-limits { grid-column: 2; grid-row: 1; }
+  .pump-bet-body { grid-template-columns: minmax(0,1fr); gap: 5px; }
+  .pump-shell[data-skin] .pump-bet-card .pump-side-action { min-height: 50px; padding: 4px; }
+  .pump-bet-card .pump-side-action > span:first-child > span { font-size: 18px; }
+  .pump-bet-card .pump-side-action > span:last-child { font-size: 10px; }
+  .pump-bet-left .panel-surface { min-height: 34px; }
+  .pump-bet-left .panel-surface button { min-width: 28px; min-height: 28px; }
+  .pump-bet-card .pump-stake-chip { min-height: 26px; }
+}
+@media (hover: hover) and (pointer: fine) and (max-width: 740px) {
+  .pump-activity-tabs button { flex-direction: column; gap: 2px; min-height: 43px; font-size: 9px; }
+  .pump-activity-tabs button > span { max-width: 100%; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.1; }
+  .pump-market-tools .pump-leak-trigger, .pump-market-tools .pump-chat-trigger { gap: 3px; }
+  .pump-market-tools .pump-leak-trigger svg, .pump-market-tools .pump-chat-trigger svg { width: 15px; height: 15px; }
+  .pump-bet-card { padding: 5px; }
+  .pump-market-pivot { font-size: 11px; }
+}
+@media (hover: hover) and (pointer: fine) and (max-height: 660px) {
+  .pump-content { grid-template-rows: var(--desktop-header-space) minmax(220px, 1fr) auto; }
+  .pump-shell[data-skin] .pump-market .pump-market-number,
+  .pump-shell[data-skin] .pump-market[data-chart=true] .pump-market-center[data-phase=running] .pump-market-number { font-size: clamp(32px, 5.2vw, 56px); }
+  .pump-market-chart { min-height: 70px; }
 }
