@@ -1,10 +1,7 @@
-// Separate opt-in background music and neutral game cues. No outcome-dependent audio.
+// Neutral game cues only. No outcome-dependent audio.
 let ctx = null;
 let master = null;
 let globalMuted = true;
-let musicEnabled = false;
-let music = null;
-const MUSIC_VOLUME = 1; // Asset itself is attenuated by 15 dB, including on iOS.
 const visible = () => typeof document !== 'undefined' && !document.hidden;
 
 function audio() {
@@ -22,7 +19,7 @@ function audio() {
     } catch { return null; }
 }
 
-// Called on the explicit age-confirmation gesture; never starts music or plays a cue.
+// Called on the explicit age-confirmation gesture; never plays a cue.
 export function primeAudio() {
     if (!visible()) return;
     try {
@@ -35,56 +32,21 @@ export function unlockAudio() {
     if (!globalMuted) primeAudio();
 }
 
-function stopMusic(reset = false) {
-    if (!music) return;
-    try {
-        music.pause();
-        if (reset) music.currentTime = 0;
-    } catch { /* no loaded media */ }
-}
-
-function startMusic() {
-    if (!musicEnabled || !visible()) return;
-    try {
-        if (!music) {
-            music = new Audio(`${import.meta.env.BASE_URL}audio/trading-terminal-low.mp3`);
-            music.preload = 'none';
-            music.loop = true;
-            music.volume = MUSIC_VOLUME;
-        }
-        // Some browsers require a new user gesture after returning to a hidden tab.
-        if (music.paused) void music.play().catch(() => {});
-    } catch { /* music is optional */ }
-}
-
-export function setMusicEnabled(enabled) {
-    musicEnabled = !!enabled;
-    if (musicEnabled) startMusic();
-    else stopMusic(true);
-}
-
 export function installAudioLifecycle() {
     if (typeof window === 'undefined') return () => {};
     const onGesture = () => {
         if (!globalMuted && ctx?.state !== 'running') unlockAudio();
-        if (musicEnabled && (!music || music.paused)) startMusic();
     };
     const onVisibility = () => {
-        if (document.hidden) stopMusic();
-        else if (musicEnabled) startMusic();
+        if (!document.hidden && !globalMuted && ctx?.state !== 'running') unlockAudio();
     };
-    const onPageHide = () => stopMusic();
     window.addEventListener('pointerup', onGesture);
     window.addEventListener('keydown', onGesture);
-    window.addEventListener('pagehide', onPageHide);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
         window.removeEventListener('pointerup', onGesture);
         window.removeEventListener('keydown', onGesture);
-        window.removeEventListener('pagehide', onPageHide);
         document.removeEventListener('visibilitychange', onVisibility);
-        setMusicEnabled(false);
-        if (music) { music.removeAttribute('src'); music.load(); music = null; }
         setSfxMuted(true);
     };
 }
@@ -92,7 +54,6 @@ export function installAudioLifecycle() {
 export function setSfxMuted(m) {
     globalMuted = !!m;
     if (master) master.gain.value = globalMuted ? 0 : 1;
-    // The menu's Music switch is deliberately independent of effects.
 }
 
 function tone(freq, duration, level, delay = 0) {

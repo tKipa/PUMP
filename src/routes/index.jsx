@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowLeft, BookOpen, ChevronRight, Eye, Fan, FlaskConical, HelpCircle, Home, MessageCircle, Music, ShieldCheck, Sparkles, User, Volume2, VolumeX, X } from "lucide-react";
-import { setSfxMuted, unlockAudio, primeAudio, setMusicEnabled } from "@/lib/sfx";
+import { ArrowLeft, BookOpen, ChevronRight, Eye, Fan, FlaskConical, HelpCircle, Home, MessageCircle, ShieldCheck, Sparkles, User, Volume2, VolumeX, X } from "lucide-react";
+import { setSfxMuted, unlockAudio, primeAudio } from "@/lib/sfx";
 import { usePumpGame } from "@/hooks/use-pump-game";
 import { HOUSE_EDGE, MAX_MULTIPLIER, generateLeak, hashSeed, } from "@/lib/pump-engine";
 import { simulateRounds } from "@/lib/leak-sim";
@@ -59,13 +59,6 @@ export default function LaunchGate() {
 }
 function Game() {
     const game = usePumpGame();
-    // Music is opt-in each time the game is opened; never persist ON.
-    const [musicOn, setMusicOn] = useState(false);
-    const toggleMusic = () => {
-        const next = !musicOn;
-        setMusicEnabled(next);
-        setMusicOn(next);
-    };
     const [selectedRound, setSelectedRound] = useState(null);
     const contentRef = useRef(null);
     const trajectoryReturnRef = useRef(null);
@@ -279,7 +272,7 @@ function Game() {
     const hint = leakOwned && leakHint ? { ...leakHint, confidence: leakAccuracy } : null;
     const audioOn = !game.muted;
     const animationOn = !reduceMotion;
-    // Effects controls share one state; music is independent.
+    // Effects controls share one state.
     const toggleSound = () => {
         const next = !game.muted;
         setSfxMuted(next);
@@ -345,7 +338,6 @@ function Game() {
               {/* Toggle settings */}
               <div className="flex flex-col border-b border-border/50 p-2">
                 <DrawerSwitch icon={<Volume2 className="size-4"/>} label="Sound" checked={audioOn} onToggle={toggleSound}/>
-                <DrawerSwitch icon={<Music className="size-4"/>} label="Music" checked={musicOn} onToggle={toggleMusic}/>
                 <DrawerSwitch icon={<Fan className="size-4"/>} label="Animation" checked={animationOn} onToggle={() => setReduceMotionPref(!reduceMotion)}/>
               </div>
 
@@ -416,7 +408,6 @@ function Game() {
         </div>
 
                     <MenuSwitch label="SOUND" description="Pump/Dump clicks and a short round-start notification." checked={audioOn} onToggle={toggleSound} icon={audioOn ? <Volume2 className="size-4 text-pump"/> : <VolumeX className="size-4 text-muted-foreground"/>}/>
-                    <MenuSwitch label="MUSIC" description="Quiet, low-pitched background loop. Off on every fresh launch." checked={musicOn} onToggle={toggleMusic} icon={<Music className="size-4"/>}/>
                     <MenuSwitch label="ANIMATION" description="Turn off the live market line; the multiplier and countdown remain visible." checked={animationOn} onToggle={() => setReduceMotionPref(animationOn)} icon={<Sparkles className="size-4 text-pump-glow"/>}/>
                     <button type="button" onClick={() => {
                     setMenuOpen(false);
