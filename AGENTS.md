@@ -1,0 +1,3 @@
+- Mobile V2 intentionally removes decorative video, posters, music preload and associated assets. Do not restore them without approval.
+- Keep original game engine and mechanics unchanged pending an approved mathematical and technical review.
+- This remains a local play-money demo; do not represent it as a secure or certified real-money product.

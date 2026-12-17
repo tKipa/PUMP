@@ -1,0 +1,3 @@
+- [x] Keep the current animation looping continuously across round phases.
+- [x] Replace the background with the latest uploaded video and verify playback through a full loop.
+- [ ] Place the moving phone hand above the multiplier — blocked on a transparent hand-only animation matching the background video.

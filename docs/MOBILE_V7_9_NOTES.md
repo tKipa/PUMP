@@ -1,0 +1,1 @@
+V7.9: Black launch screen with supplied Jumpriff logo and 18+ self-declaration. Game component is not mounted until affirmative consent. Declining locks access for the current page load. Fresh page loads ask again. This is a demo client-side gate, not identity or age verification. Existing game engine and other V7.8 modules unchanged.
