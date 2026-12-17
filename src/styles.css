@@ -1057,3 +1057,124 @@
 .pump-main-topbar .pump-brand { flex-shrink: 0; margin: 0; }
 .pump-main-topbar .pump-brand-history .pump-history-toggle { flex-shrink: 0; }
 @media (max-width: 350px) { .pump-main-topbar > .pump-brand-history { gap: 3px; } }
+
+/* V7.11 — charcoal reference palette, raised tabs, accessible larger controls. */
+.pump-app { background: #111111; }
+.pump-shell[data-skin], .pump-launch {
+  --font-sans: Calibri, Carlito, 'Segoe UI', Arial, sans-serif;
+  --font-display: Calibri, Carlito, 'Segoe UI', Arial, sans-serif;
+  font-family: var(--font-sans);
+}
+.pump-shell[data-skin] :is(button,input,select,textarea,.font-display,.pump-brand),
+.pump-launch :is(.pump-launch-title,.pump-launch-btn,.pump-launch-age) { font-family: var(--font-sans); }
+.pump-shell[data-skin] .pump-brand { font-weight: 700; }
+.pump-shell[data-skin=cloud] {
+  --skin-bg: #111111;
+  --background: #111111;
+  --market-bg: #111111;
+  --panel: #1e1e1e;
+  --panel-2: #3d3d3d;
+  --card: #1e1e1e;
+  --popover: #1e1e1e;
+  --secondary: #111111;
+  --muted: #3d3d3d;
+  --accent: #3d3d3d;
+  --selected: #3d3d3d;
+  --border: #3d3d3d;
+  --input: #3d3d3d;
+  --chart-grid: #3d3d3d;
+  --foreground: #f3f3f3;
+  --card-foreground: #f3f3f3;
+  --popover-foreground: #f3f3f3;
+  --secondary-foreground: #f3f3f3;
+  --accent-foreground: #f3f3f3;
+  --muted-foreground: #c2c2c2;
+  --primary: #d5d5d5;
+  --primary-foreground: #111111;
+  --ring: #c2c2c2;
+  --chart-3: #c2c2c2;
+  --chart-4: #a0a0a0;
+  --chart-5: #d5d5d5;
+  background: var(--background);
+}
+/* Restrained shadows, no animation or extra rendering assets. */
+.pump-shell[data-skin] :is(.pump-market,.pump-bet-card,.pump-activity,.pump-total-card) {
+  box-shadow: 0 3px 9px #0007, inset 0 1px 0 #ffffff0b;
+  border-radius: 12px;
+}
+.pump-shell[data-skin] :is(.pump-history-scroll button,.pump-activity-tabs button,.pump-bet-mode button,.pump-stake-chip,.pump-icon-button) {
+  box-shadow: 0 2px 4px #0006, inset 0 1px 0 #ffffff09;
+}
+.pump-shell[data-skin=cloud] .pump-bet-left .panel-surface {
+  background: #111111; border: 1px solid #282828; padding: 4px; box-shadow: inset 0 2px 4px #0006;
+}
+.pump-shell[data-skin=cloud] .pump-bet-left .panel-surface button {
+  background: #3d3d3d; border-radius: 50%; box-shadow: 0 2px 3px #0005;
+}
+.pump-shell[data-skin=cloud] .pump-bet-mode { background: #111111; box-shadow: inset 0 2px 4px #0006; }
+.pump-shell[data-skin=cloud] .pump-bet-mode button[aria-pressed=true] { background: #3d3d3d; color: #fff; }
+.pump-shell[data-skin=cloud] .pump-bet-card .pump-stake-chip { background: #111111; border-color: #252525; font-weight: 500; }
+.pump-shell[data-skin=cloud] .pump-bet-card .pump-stake-chip:active:not(:disabled) { background: #3d3d3d; }
+.pump-shell[data-skin=cloud] .pump-activity-tabs button:not([aria-selected=true]) { background: #1e1e1e; }
+.pump-shell[data-skin] .pump-activity-tabs button[aria-selected=true] { box-shadow: 0 2px 5px #0008, inset 0 1px 0 #ffffff0e; }
+.pump-betting input { font-size: 16px; font-weight: 700; }
+.pump-shell[data-skin] .pump-bet-card .pump-side-action { align-self: stretch; min-height: 90px; }
+.pump-bet-card .pump-side-action > span:first-child > span { font-size: 24px; }
+.pump-bet-card .pump-side-action > span:last-child { font-size: 12px; letter-spacing: 0; }
+.pump-shell[data-skin] .pump-bet-card .pump-side-action:disabled { opacity: .6; }
+.pump-content > .pump-betting { min-width: 0; }
+.pump-activity-tabs button > span { min-width: 0; }
+/* Touch-first screens: one scrolling column. No fixed bottom betting dock. */
+@media (hover: none), (pointer: coarse) {
+  .pump-app { overflow: hidden; justify-content: center; }
+  .pump-shell { width:100%; min-width:0; max-width: min(100%, 560px); display:flex; }
+  .pump-shell > .pump-header { position: relative; inset: auto; flex: none; }
+  .pump-content { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 8px 8px max(18px,env(safe-area-inset-bottom)); overflow-x: hidden; overflow-y:auto; touch-action:pan-y; }
+  .pump-content > :is(.pump-stage-wrap,.pump-betting,.pump-activity) { flex: 0 0 auto; min-width: 0; position: relative; }
+  .pump-shell[data-skin] .pump-market { flex: none; height: clamp(300px, 44dvh, 420px); min-height: 300px; padding: 9px 10px 5px; }
+  .pump-shell[data-skin] .pump-market .pump-market-number,
+  .pump-shell[data-skin] .pump-market[data-chart=true] .pump-market-center[data-phase=running] .pump-market-number { font-size: clamp(38px, 11vw, 56px); }
+  .pump-market-chart { min-height: 105px; }
+  .pump-shell[data-skin] .pump-content > .pump-betting { display:flex; flex-direction:column; gap:8px; padding:0; }
+  .pump-bet-card { padding: 9px; gap: 7px; }
+  .pump-betting-title { font-size: 11px; }
+  .pump-bet-heading { grid-template-columns: auto minmax(0,1fr) auto; gap: 5px; }
+  .pump-bet-direction { font-size: 14px; }
+  .pump-bet-limits { font-size: 11px; grid-column:auto; grid-row:auto; }
+  .pump-bet-mode { grid-column:auto; grid-row:auto; max-width:190px; }
+  .pump-bet-mode button { min-height: 32px; font-size: 13px; }
+  .pump-bet-body { grid-template-columns: minmax(0,1fr) minmax(0,1.12fr); gap: 7px; align-items: stretch; }
+  .pump-bet-left .panel-surface { min-height: 44px; }
+  .pump-bet-left .panel-surface button { min-height: 34px; min-width: 34px; width:34px; height:34px; }
+  .pump-bet-card .pump-stake-chip { min-height: 34px; font-size: 14px; }
+  .pump-content > .pump-activity { display:block; overflow:visible; padding: 8px; }
+  .pump-activity-tabs { gap:4px; margin-bottom:8px; }
+  .pump-activity-tabs button { flex-direction:row; min-height:44px; font-size:12px; white-space:nowrap; padding: 4px 3px; }
+  .pump-activity-tabs button > span { overflow:visible; text-overflow:clip; }
+  .pump-activity-body { display:block; overflow:visible; max-height:none; min-height:0; }
+  .pump-activity-body #panel-bets li { font-size:13px; }
+}
+@media (hover:none) and (max-width:350px), (pointer:coarse) and (max-width:350px) {
+  .pump-bet-card { padding:7px; }
+  .pump-bet-body { gap:5px; }
+  .pump-bet-left .panel-surface button { min-width:28px; width:28px; }
+  .pump-bet-card .pump-side-action > span:first-child > span { font-size:20px; }
+  .pump-bet-card .pump-side-action > span:last-child { font-size:10px; }
+  .pump-activity-tabs button { font-size:11px; gap:3px; }
+}
+/* Desktop keeps its original three-area layout, with more space for market. */
+@media (hover:hover) and (pointer:fine) {
+  .pump-content { grid-template-rows: var(--desktop-header-space) minmax(320px,1fr) auto; }
+  .pump-shell[data-skin] .pump-market { min-height:320px; }
+  .pump-shell[data-skin] .pump-bet-card .pump-side-action { min-height: 90px; }
+  .pump-bet-left .panel-surface { min-height: 42px; }
+  .pump-bet-card .pump-stake-chip { min-height:32px; font-size:13px; }
+}
+@media (hover:hover) and (pointer:fine) and (max-width:999px) {
+  .pump-content { grid-template-rows: var(--desktop-header-space) minmax(290px,1fr) auto; }
+  .pump-shell[data-skin] .pump-market { min-height:290px; }
+  .pump-shell[data-skin] .pump-bet-card .pump-side-action { min-height:68px; }
+  .pump-bet-card .pump-side-action > span:first-child > span { font-size:20px; }
+  .pump-bet-card .pump-side-action > span:last-child { font-size:10px; }
+  .pump-betting input { font-size:14px; }
+}
