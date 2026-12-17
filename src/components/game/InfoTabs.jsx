@@ -55,7 +55,11 @@ export function InfoTabs({ liveBets, leakNotices = [], breakdown, settledRound, 
             /* storage unavailable */
         }
         requestAnimationFrame(() => {
-            panelRef.current?.scrollIntoView({ behavior: "auto", block: "nearest" });
+            // On phones keep the tab row visible when changing information panels.
+            // On desktop the independent activity scroller stays in place.
+            if (window.matchMedia("(hover: none), (pointer: coarse)").matches) {
+                panelRef.current?.closest(".pump-activity")?.scrollIntoView({ behavior: "auto", block: "start" });
+            }
         });
     };
     const [records, setRecords] = useState([]);
