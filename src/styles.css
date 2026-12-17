@@ -1178,3 +1178,30 @@
   .pump-bet-card .pump-side-action > span:last-child { font-size:10px; }
   .pump-betting input { font-size:14px; }
 }
+
+/* V7.11 — exact directional accent colors supplied by Jumpriff.
+   Keep the charcoal surfaces, neutral typography and gold balance unchanged. */
+.pump-shell[data-skin] {
+  --pump: #38B000;
+  --pump-glow: #38B000;
+  --pump-action: #38B000;
+  --pump-foreground: #111111;
+  --dump: #D00000;
+  --dump-glow: #D00000;
+  --dump-action: #D00000;
+  --dump-foreground: #FFFFFF;
+  --destructive: #D00000;
+  --destructive-foreground: #FFFFFF;
+  --chart-1: var(--pump);
+  --chart-2: var(--dump);
+  --gradient-pump: var(--pump-action);
+  --gradient-dump: var(--dump-action);
+}
+.pump-shell[data-skin] .pump-bet-card[data-side=pump] {
+  --direction-glow: var(--pump);
+  --action-foreground: var(--pump-foreground);
+}
+.pump-shell[data-skin] .pump-bet-card[data-side=dump] {
+  --direction-glow: var(--dump);
+  --action-foreground: var(--dump-foreground);
+}
