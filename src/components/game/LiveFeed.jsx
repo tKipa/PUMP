@@ -27,7 +27,7 @@ export function LiveFeed({ liveBets, leakNotices = [], }) {
                 <span className={`rounded px-1 text-[9px] font-bold ${b.side === "pump" ? "bg-pump/20 text-pump-glow" : "bg-dump/20 text-dump-glow"}`}>
                   {b.side === "pump" ? "P" : "D"}
                 </span>
-                <span className="text-muted-foreground">₾{b.amount.toFixed(0)}</span>
+                <span className="text-muted-foreground">${b.amount.toFixed(0)}</span>
                 {b.cashedAt !== null && (<span className="font-bold text-pump-glow">{b.cashedAt.toFixed(2)}x</span>)}
               </span>
             </li>))}
@@ -47,7 +47,7 @@ export function LiveFeed({ liveBets, leakNotices = [], }) {
                 </span>
               </span>
               <span className="font-bold tabular-nums text-pump-glow">
-                +₾{cappedPayout(b.amount, b.cashedAt ?? 0).toFixed(0)}
+                +${cappedPayout(b.amount, b.cashedAt ?? 0).toFixed(0)}
               </span>
             </li>))}
           {leaders.length === 0 && (<li className="text-[11px] text-muted-foreground">No cashouts yet…</li>)}

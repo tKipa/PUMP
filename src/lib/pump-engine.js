@@ -102,16 +102,16 @@ export const sideOf = (v) => (v >= 0 ? "pump" : "dump");
 export function roundOutcome(seed) {
     return rollRound(seed);
 }
-export const MAX_PAYOUT_GEL = 50_000;
+export const MAX_PAYOUT_USD = 50_000;
 /** Maximum gross return per individual bet, including the stake. */
 export function cappedPayout(stake, multiplier) {
     if (!Number.isFinite(stake) || !Number.isFinite(multiplier) || stake <= 0 || multiplier < 0)
         return 0;
-    return Math.min(MAX_PAYOUT_GEL, stake * multiplier);
+    return Math.min(MAX_PAYOUT_USD, stake * multiplier);
 }
 export const LEAK_TIERS = [
-    { id: 1, name: "WHISPER", gel: 5, threshold: 1.5, probability: 0.4 },
-    { id: 2, name: "DESK TIP", gel: 10, threshold: 2.0, probability: 0.3 },
+    { id: 1, name: "WHISPER", usd: 5, threshold: 1.5, probability: 0.4 },
+    { id: 2, name: "DESK TIP", usd: 10, threshold: 2.0, probability: 0.3 },
 ];
 /**
  * Chance the leak names the winning side. Chosen so the claim

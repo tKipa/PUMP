@@ -45,7 +45,7 @@ export function GameStage({ phase, points, multiplier, activeSide, countdown, hi
       <div className="pump-market-top">
         <div className="pump-market-label"><span className="pump-market-dot"/> MARKET / LIVE DEMO</div>
         <div className="pump-market-audio">
-        {onToggleMute && (<button type="button" onClick={onToggleMute} aria-label={muted ? "Turn music and sound on" : "Turn music and sound off"} aria-pressed={!muted} className="pump-icon-button">
+        {onToggleMute && (<button type="button" onClick={onToggleMute} aria-label={muted ? "Turn sound effects on" : "Turn sound effects off"} aria-pressed={!muted} className="pump-icon-button">
             {muted ? <VolumeX className="size-4"/> : <Volume2 className="size-4"/>}
           </button>)}
         </div>

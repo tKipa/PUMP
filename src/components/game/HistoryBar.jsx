@@ -210,20 +210,17 @@ export function HistoryBar({ history, openAll, onOpenAllChange, balance, menuOpe
     </button>);
     return (<div className="pump-history" ref={historyRef}>
       <div className="pump-topbar pump-main-topbar">
-        <div className="flex min-w-0 items-center gap-1 order-2">
-          <span className="truncate text-[10px] font-semibold tracking-[0.18em] text-muted-foreground">
-            HISTORY
-          </span>
-          <button type="button" aria-label="Show last 20 rounds" onClick={() => setAllOpen((v) => !v)} className="pump-history-toggle flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95">
+        <div className="pump-brand-history">
+          <h1 className="pump-brand">PUMP<span>.</span></h1>
+          <button type="button" aria-label="Show last 20 rounds" aria-expanded={allOpen} onClick={() => setAllOpen((v) => !v)} className="pump-history-toggle flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95">
             <HistoryIcon className="size-3.5"/>
           </button>
         </div>
-        <h1 className="pump-brand">PUMP<span>.</span></h1>
         <div className="flex shrink-0 items-center gap-1.5 order-3">
           <div className="text-right">
             <div className="text-[7px] font-bold tracking-[0.12em] text-muted-foreground">DEMO BALANCE</div>
             <div className="text-sm font-bold leading-none tabular-nums text-gold">
-              ₾{balance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              ${balance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
           </div>
           <button type="button" aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen} onClick={onMenuToggle} className="pump-menu-toggle grid size-11 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95">

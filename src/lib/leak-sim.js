@@ -27,7 +27,7 @@ export function simulateRounds(seed, rounds, opts = {}) {
         // payoff: leak cost always paid, stake returned at `cashout`x only if the
         // hinted side actually won and the round reached that multiplier
         const won = hintedSide === outcome.side && outcome.multiplier >= cashout;
-        const roundNet = -tier.gel - stake + (won ? cappedPayout(stake, cashout) : 0);
+        const roundNet = -tier.usd - stake + (won ? cappedPayout(stake, cashout) : 0);
         net += roundNet;
         multSum += outcome.multiplier;
         if (outcome.side === "pump")

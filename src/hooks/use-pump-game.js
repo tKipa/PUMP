@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { playBetClick, playCancelClick, playCashout, playCrash, setSfxMuted, installAudioLifecycle } from "@/lib/sfx";
+import { playBetClick, playCancelClick, playCashout, playCrash, playRoundStart, setSfxMuted, installAudioLifecycle } from "@/lib/sfx";
 import { BETTING_MS, cappedPayout, BOT_NAMES, CHAT_LINES, CRASHED_MS, HINTS, emptyBet, hashSeed, marketValue, mulberry, multiplierFrom, rollRound, roundOutcome, sideOf, } from "@/lib/pump-engine";
 let uid = 1;
 const nextId = () => uid++;
@@ -111,7 +111,8 @@ export function usePumpGame() {
         valueRef.current = 0;
         setHint(null);
         setPhase("running");
-    }, []);
+        sfx(playRoundStart);
+    }, [sfx]);
     const endRound = useCallback(() => {
         const v = valueRef.current;
         const mult = multiplierFrom(v);

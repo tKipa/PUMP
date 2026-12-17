@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowLeft, BookOpen, ChevronRight, Eye, Fan, FlaskConical, HelpCircle, Home, MessageCircle, ShieldCheck, Sparkles, User, Volume2, VolumeX, X } from "lucide-react";
-import { setSfxMuted, unlockAudio } from "@/lib/sfx";
+import { ArrowLeft, BookOpen, ChevronRight, Eye, Fan, FlaskConical, HelpCircle, Home, MessageCircle, Music, ShieldCheck, Sparkles, User, Volume2, VolumeX, X } from "lucide-react";
+import { setSfxMuted, unlockAudio, primeAudio, setMusicEnabled } from "@/lib/sfx";
 import { usePumpGame } from "@/hooks/use-pump-game";
 import { HOUSE_EDGE, MAX_MULTIPLIER, generateLeak, hashSeed, } from "@/lib/pump-engine";
 import { simulateRounds } from "@/lib/leak-sim";
@@ -45,7 +45,7 @@ export default function LaunchGate() {
               <p className="pump-launch-copy">You must be at least 18 years old to access this demo.</p>
               <div className="pump-launch-actions">
                 <button type="button" className="pump-launch-btn" onClick={() => setPhase("denied")}>No, I’m under 18</button>
-                <button type="button" className="pump-launch-btn primary" onClick={() => setPhase("accepted")}>Yes, I’m 18+</button>
+                <button type="button" className="pump-launch-btn primary" onClick={() => { primeAudio(); setPhase("accepted"); }}>Yes, I’m 18+</button>
               </div>
             </>) : (<>
               <div className="pump-launch-age" aria-hidden="true">18+</div>
@@ -59,6 +59,13 @@ export default function LaunchGate() {
 }
 function Game() {
     const game = usePumpGame();
+    // Music is opt-in each time the game is opened; never persist ON.
+    const [musicOn, setMusicOn] = useState(false);
+    const toggleMusic = () => {
+        const next = !musicOn;
+        setMusicEnabled(next);
+        setMusicOn(next);
+    };
     const [selectedRound, setSelectedRound] = useState(null);
     const contentRef = useRef(null);
     const trajectoryReturnRef = useRef(null);
@@ -244,12 +251,12 @@ function Game() {
     const buyLeak = (tier) => {
         if (leakTier || game.phase !== "betting")
             return;
-        if (game.spend(tier.gel)) {
+        if (game.spend(tier.usd)) {
             // graded against the real, already-committed outcome of the coming round
             const leak = generateLeak(game.leakRand, tier, game.nextOutcome);
             setLeakTier(tier);
             setLeakAccuracy(leak.accuracy);
-            setLeakCost(tier.gel);
+            setLeakCost(tier.usd);
             setLeakHint({
                 side: leak.side,
                 name: leak.scenario.name,
@@ -272,7 +279,7 @@ function Game() {
     const hint = leakOwned && leakHint ? { ...leakHint, confidence: leakAccuracy } : null;
     const audioOn = !game.muted;
     const animationOn = !reduceMotion;
-    // single source of truth for every audio control (header, stage, settings)
+    // Effects controls share one state; music is independent.
     const toggleSound = () => {
         const next = !game.muted;
         setSfxMuted(next);
@@ -338,6 +345,7 @@ function Game() {
               {/* Toggle settings */}
               <div className="flex flex-col border-b border-border/50 p-2">
                 <DrawerSwitch icon={<Volume2 className="size-4"/>} label="Sound" checked={audioOn} onToggle={toggleSound}/>
+                <DrawerSwitch icon={<Music className="size-4"/>} label="Music" checked={musicOn} onToggle={toggleMusic}/>
                 <DrawerSwitch icon={<Fan className="size-4"/>} label="Animation" checked={animationOn} onToggle={() => setReduceMotionPref(!reduceMotion)}/>
               </div>
 
@@ -407,7 +415,8 @@ function Game() {
           {skins.map((item) => <button key={item.id} type="button" aria-pressed={skin === item.id} onClick={() => chooseSkin(item.id)}>{item.label}</button>)}
         </div>
 
-                    <MenuSwitch label="AUDIO" description="Calm ambient music and Pump/Dump button clicks." checked={audioOn} onToggle={toggleSound} icon={audioOn ? <Volume2 className="size-4 text-pump"/> : <VolumeX className="size-4 text-muted-foreground"/>}/>
+                    <MenuSwitch label="SOUND" description="Pump/Dump clicks and a short round-start notification." checked={audioOn} onToggle={toggleSound} icon={audioOn ? <Volume2 className="size-4 text-pump"/> : <VolumeX className="size-4 text-muted-foreground"/>}/>
+                    <MenuSwitch label="MUSIC" description="Quiet, low-pitched background loop. Off on every fresh launch." checked={musicOn} onToggle={toggleMusic} icon={<Music className="size-4"/>}/>
                     <MenuSwitch label="ANIMATION" description="Turn off the live market line; the multiplier and countdown remain visible." checked={animationOn} onToggle={() => setReduceMotionPref(animationOn)} icon={<Sparkles className="size-4 text-pump-glow"/>}/>
                     <button type="button" onClick={() => {
                     setMenuOpen(false);
@@ -530,8 +539,8 @@ function Game() {
                           </li>
                           <li>
                             <b className="text-gold">2. Leak (optional).</b> Before the round starts you
-                            can buy one insider tip: ₾5 calls a move beyond 1.5x (true 40% of the time)
-                            or ₾10 beyond 2.0x (true 30%).
+                            can buy one insider tip: $5 calls a move beyond 1.5x (true 40% of the time)
+                            or $10 beyond 2.0x (true 30%).
                           </li>
                           <li>
                             <b className="text-pump-glow">3. Running.</b> The price oscillates around the
@@ -576,10 +585,10 @@ function Game() {
                         </h3>
                         <ul className="space-y-1.5 text-[11px] leading-snug text-foreground/85">
                           <li>
-                            Payout = stake × cash-out multiplier, capped at 50,000 GEL per individual bet (including the stake). Net = payout − stake − any leak spend.
+                            Payout = stake × cash-out multiplier, capped at 50,000 USD per individual bet (including the stake). Net = payout − stake − any leak spend.
                           </li>
                           <li>
-                            Example: ₾25 cashed out at 2.40x pays ₾60.00, a net of +₾35.00 before leak
+                            Example: $25 cashed out at 2.40x pays $60.00, a net of +$35.00 before leak
                             costs.
                           </li>
                           <li>
@@ -653,7 +662,7 @@ function Game() {
                   <Stat label="ROUNDS" value={sim.rounds.toLocaleString("en-US")}/>
                   <Stat label="PUMP SHARE" value={`${sim.pumpShare.toFixed(2)}%`}/>
                   <Stat label="AVG MULT" value={`${sim.avgMultiplier.toFixed(2)}x`}/>
-                  <Stat label="NET" value={`${sim.net < 0 ? "-" : "+"}₾${Math.abs(sim.net).toFixed(0)}`}/>
+                  <Stat label="NET" value={`${sim.net < 0 ? "-" : "+"}$${Math.abs(sim.net).toFixed(0)}`}/>
                 </div>
                 <table className="mt-2 w-full text-[9px] tabular-nums">
                   <caption className="pb-1 text-left text-[9px] font-bold tracking-[0.14em] text-muted-foreground">
@@ -675,7 +684,7 @@ function Game() {
                         <td className="text-right">{t.statedAccuracy.toFixed(2)}%</td>
                         <td className="text-right">{t.observedAccuracy.toFixed(2)}%</td>
                         <td className={`text-right ${t.net < 0 ? "text-dump-glow" : "text-pump-glow"}`}>
-                          ₾{t.net.toFixed(0)}
+                          ${t.net.toFixed(0)}
                         </td>
                       </tr>))}
                   </tbody>

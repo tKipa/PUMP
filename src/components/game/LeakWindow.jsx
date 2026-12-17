@@ -17,7 +17,7 @@ export function LeakWindow({ phase, balance, leakOwned, hint, onBuyLeak, onClose
               {!hint && phase !== "betting" && <p className="text-xs text-muted-foreground">Available during the next betting phase.</p>}
               <ul className="space-y-1">
                 {LEAK_TIERS.map((t) => {
-            const afford = balance >= t.gel;
+            const afford = balance >= t.usd;
             const pct = Math.round(t.probability * 100);
             return (<li key={t.id}>
                       <button type="button" disabled={!afford || phase !== "betting" || leakOwned} onClick={() => {
@@ -29,7 +29,7 @@ export function LeakWindow({ phase, balance, leakOwned, hint, onBuyLeak, onClose
                         ? "You already own a leak this round"
                         : !afford
                             ? "Not enough balance"
-                            : `Buy ${t.name} for ₾${t.gel}`} aria-label={`Buy ${t.name} leak for ${t.gel} GEL: calls a move beyond ${t.threshold.toFixed(1)} times, true ${pct} percent of the time`} className="flex min-h-9 w-full items-center gap-2 rounded-md border border-border bg-secondary/50 px-2 py-1.5 text-left transition-colors hover:border-gold/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.98] disabled:opacity-50">
+                            : `Buy ${t.name} for $${t.usd}`} aria-label={`Buy ${t.name} leak for ${t.usd} USD: calls a move beyond ${t.threshold.toFixed(1)} times, true ${pct} percent of the time`} className="flex min-h-9 w-full items-center gap-2 rounded-md border border-border bg-secondary/50 px-2 py-1.5 text-left transition-colors hover:border-gold/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.98] disabled:opacity-50">
                         <span className="grid size-6 shrink-0 place-items-center rounded bg-gold/15 font-display text-xs text-gold">
                           {t.id}
                         </span>
@@ -43,7 +43,7 @@ export function LeakWindow({ phase, balance, leakOwned, hint, onBuyLeak, onClose
                         </span>
                         <span className="shrink-0 text-right">
                           <span className="block text-xs font-bold tabular-nums text-gold">
-                            ₾{t.gel}
+                            ${t.usd}
                           </span>
                           <span className="block text-[9px] tabular-nums text-muted-foreground">
                             {pct}% true
@@ -69,11 +69,11 @@ export function LeakWindow({ phase, balance, leakOwned, hint, onBuyLeak, onClose
                       A leak names one side and a threshold: PUMP beyond +Xx, or DUMP below −Xx.
                     </li>
                     <li>
-                      <b className="text-foreground/85">TIER 1 · ₾5</b> — move beyond +1.5x / −1.5x.
+                      <b className="text-foreground/85">TIER 1 · $5</b> — move beyond +1.5x / −1.5x.
                       True 40% of the time.
                     </li>
                     <li>
-                      <b className="text-foreground/85">TIER 2 · ₾10</b> — move beyond +2.0x / −2.0x.
+                      <b className="text-foreground/85">TIER 2 · $10</b> — move beyond +2.0x / −2.0x.
                       True 30% of the time.
                     </li>
                     <li>

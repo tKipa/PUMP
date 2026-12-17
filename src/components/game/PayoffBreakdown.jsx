@@ -1,7 +1,7 @@
 import { Receipt } from "lucide-react";
 import { cappedPayout } from "@/lib/pump-engine";
-const money = (v) => `${v < 0 ? "-" : "+"}₾${Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
-/** GEL-denominated breakdown of the leak call versus the eventual cashout. */
+const money = (v) => `${v < 0 ? "-" : "+"}$${Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+/** USD-denominated breakdown of the leak call versus the eventual cashout. */
 export function PayoffBreakdown({ phase, leakCost, leakTier, hintSide, accuracy, pump, dump, multiplier, }) {
     const onHint = hintSide === "pump" ? pump : hintSide === "dump" ? dump : null;
     const other = hintSide === "pump" ? dump : hintSide === "dump" ? pump : null;
@@ -60,7 +60,7 @@ export function PayoffBreakdown({ phase, leakCost, leakTier, hintSide, accuracy,
       <div className="mt-1 flex items-baseline gap-1 border-t border-border pt-1 text-sm">
         <span className="font-bold tracking-[0.14em]">NET</span>
         {phase === "running" && openOnHint > 0 && (<span className="truncate text-xs text-muted-foreground">
-            cash out now on {hintSide?.toUpperCase()}: +₾
+            cash out now on {hintSide?.toUpperCase()}: +$
             {openOnHint.toLocaleString("en-US", { maximumFractionDigits: 2 })}
           </span>)}
         <span aria-live="polite" className={`ml-auto shrink-0 font-bold tabular-nums ${net < 0 ? "text-dump-glow" : "text-pump-glow"}`}>

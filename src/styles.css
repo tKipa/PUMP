@@ -1050,3 +1050,10 @@
   .pump-shell[data-skin] .pump-market[data-chart=true] .pump-market-center[data-phase=running] .pump-market-number { font-size: clamp(32px, 5.2vw, 56px); }
   .pump-market-chart { min-height: 70px; }
 }
+
+/* Shared header: keep the round history button directly beside PUMP. */
+.pump-main-topbar { display: flex; justify-content: space-between; }
+.pump-main-topbar > .pump-brand-history { display: flex; align-items: center; justify-content: flex-start; gap: 6px; min-width: 0; flex-shrink: 0; order: 1; }
+.pump-main-topbar .pump-brand { flex-shrink: 0; margin: 0; }
+.pump-main-topbar .pump-brand-history .pump-history-toggle { flex-shrink: 0; }
+@media (max-width: 350px) { .pump-main-topbar > .pump-brand-history { gap: 3px; } }

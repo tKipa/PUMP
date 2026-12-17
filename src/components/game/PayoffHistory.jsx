@@ -1,5 +1,5 @@
 import { History } from "lucide-react";
-const money = (v) => `${v < 0 ? "-" : "+"}₾${Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+const money = (v) => `${v < 0 ? "-" : "+"}$${Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 /** Cumulative session totals plus winner/loser round lists. */
 export function PayoffHistory({ records }) {
     const staked = records.reduce((s, r) => s + r.staked, 0);
