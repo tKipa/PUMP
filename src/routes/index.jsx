@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeft, BookOpen, ChevronRight, Eye, Fan, FlaskConical, HelpCircle, Home, MessageCircle, ShieldCheck, Sparkles, User, Volume2, VolumeX, X } from "lucide-react";
 import { setSfxMuted, unlockAudio, primeAudio } from "@/lib/sfx";
 import { usePumpGame } from "@/hooks/use-pump-game";
-import { HOUSE_EDGE, MAX_MULTIPLIER, MIN_STAKE_USD, MAX_STAKE_USD, generateLeak, hashSeed, } from "@/lib/pump-engine";
+import { HOUSE_EDGE, MAX_MULTIPLIER, MIN_STAKE_USD, MAX_STAKE_USD, LEAK_TIERS, hashSeed, } from "@/lib/pump-engine";
 import { simulateRounds } from "@/lib/leak-sim";
 import { useSystemReducedMotion } from "@/hooks/use-reduced-motion";
 import { HistoryBar } from "@/components/game/HistoryBar";
@@ -103,12 +103,12 @@ function Game() {
     const drawerCloseRef = useRef(null);
     const [historyOpen, setHistoryOpen] = useState(false);
     const [menuTab, setMenuTab] = useState("settings");
-    const [leakTier, setLeakTier] = useState(null);
-    const [leakAccuracy, setLeakAccuracy] = useState(0);
-    const [leakHint, setLeakHint] = useState(null);
-    const [leakCost, setLeakCost] = useState(0);
-    const [leakNotices, setLeakNotices] = useState([]);
-    const [payoffLog, setPayoffLog] = useState([]);
+    const leakTier = game.leak?.tier ?? null;
+    const leakCost = leakTier?.usd ?? 0;
+    const leakAccuracy = game.leak?.accuracy ?? 0;
+    const leakNotices = game.leak ? [{ id: game.roundId, tier: leakTier.name,
+        scenario: game.leak.scenario.name, accuracy: leakAccuracy }] : [];
+    const payoffLog = game.ledger ?? [];
     const [testOpen, setTestOpen] = useState(false);
     const [seedInput, setSeedInput] = useState("12345");
     const [roundsInput, setRoundsInput] = useState("5000");
@@ -194,42 +194,10 @@ function Game() {
     }, [drawerOpen]);
     useEffect(() => {
         if (game.phase === "betting") {
-            setLeakTier(null);
-            setLeakAccuracy(0);
-            setLeakHint(null);
-            setLeakCost(0);
-            setLeakNotices([]);
+
             chatRef.current?.resetPoll();
         }
     }, [game.phase]);
-    // snapshot the settled round into the session payoff log
-    const loggedRef = useRef(0);
-    useEffect(() => {
-        if (game.phase !== "crashed")
-            return;
-        const last = game.history[0];
-        if (!last || loggedRef.current === last.id)
-            return;
-        loggedRef.current = last.id;
-        const staked = (game.pump.placed ? game.pump.amount : 0) + (game.dump.placed ? game.dump.amount : 0);
-        const returned = (game.pump.cashedAt !== null ? (game.pump.won ?? 0) : 0) +
-            (game.dump.cashedAt !== null ? (game.dump.won ?? 0) : 0);
-        if (staked === 0 && leakCost === 0)
-            return;
-        setPayoffLog((log) => [
-            {
-                id: last.id,
-                leakTier: leakTier?.name ?? null,
-                leakCost,
-                staked,
-                returned,
-                net: returned - staked - leakCost,
-                side: last.side,
-                multiplier: last.multiplier,
-            },
-            ...log,
-        ].slice(0, 50));
-    }, [game.phase, game.history, game.pump, game.dump, leakCost, leakTier]);
     // haptics on cash out (manual or auto), when feedback is enabled
     const cashedRef = useRef({ pump: false, dump: false });
     useEffect(() => {
@@ -241,35 +209,10 @@ function Game() {
         }
         cashedRef.current = { pump: pumpCashed, dump: dumpCashed };
     }, [game.pump.cashedAt, game.dump.cashedAt, game.muted, reduceMotion]);
-    const buyLeak = (tier) => {
-        if (leakTier || game.phase !== "betting")
-            return;
-        if (game.spend(tier.usd)) {
-            // graded against the real, already-committed outcome of the coming round
-            const leak = generateLeak(game.leakRand, tier, game.nextOutcome);
-            setLeakTier(tier);
-            setLeakAccuracy(leak.accuracy);
-            setLeakCost(tier.usd);
-            setLeakHint({
-                side: leak.side,
-                name: leak.scenario.name,
-                text: `${leak.scenario.text} — calls ${leak.side.toUpperCase()} beyond ${tier.threshold.toFixed(1)}x`,
-                confidence: leak.accuracy,
-            });
-            setLeakNotices((n) => [
-                {
-                    id: Date.now(),
-                    tier: tier.name,
-                    scenario: `${leak.scenario.name} · ${leak.side.toUpperCase()} > ${tier.threshold.toFixed(1)}x`,
-                    accuracy: leak.accuracy,
-                },
-                ...n,
-            ]);
-            haptic(HAPTIC_BUY, !game.muted && !reduceMotion);
-        }
-    };
-    const leakOwned = leakTier !== null;
-    const hint = leakOwned && leakHint ? { ...leakHint, confidence: leakAccuracy } : null;
+    const buyLeak = tier => { game.buyLeak(tier); haptic(HAPTIC_BUY, !game.muted && !reduceMotion); };
+    const leakOwned = !!game.leak;
+    const hint = game.leak ? { ...game.leak.scenario, confidence: leakAccuracy,
+        text: game.leak.scenario.text + " — calls " + game.leak.side.toUpperCase() + " reaching " + leakTier.threshold + "×" } : null;
     const audioOn = !game.muted;
     const animationOn = !reduceMotion;
     // Effects controls share one state.
@@ -291,6 +234,7 @@ function Game() {
         }} openAll={historyOpen} onOpenAllChange={setHistoryOpen} balance={game.balance} menuOpen={drawerOpen} onMenuToggle={() => { setDrawerOpen((value) => !value); setLeakOpen(false); setSelectedRound(null); setChatOpen(false); }}/>
         </div>
 
+        {game.error && <p role="status">{game.error}</p>}
         <div className="pump-content" ref={contentRef} inert={drawerOpen}>
         <div className="pump-stage-wrap">
           <div className="pump-market-frame">
@@ -311,7 +255,7 @@ function Game() {
         <BetPanel phase={game.phase} balance={game.balance} onUpdate={game.updateBet} pump={game.pump} dump={game.dump} multiplier={game.multiplier} activeSide={game.activeSide} onPlace={game.placeBet} onCancel={game.cancelBet} onCashout={game.cashout}/>
 
         <InfoTabs settledRound={game.phase === "crashed" ? game.history[0] ?? null : null} liveBets={game.liveBets} leakNotices={leakNotices} breakdown={<>
-                <PayoffBreakdown phase={game.phase} leakCost={leakCost} leakTier={leakOwned ? leakTier.name : null} hintSide={hint?.side ?? null} accuracy={leakAccuracy} pump={game.pump} dump={game.dump} multiplier={game.multiplier}/>
+                <PayoffBreakdown phase={game.phase} leakCost={leakCost} leakTier={leakOwned ? leakTier.name : null} hintSide={hint?.side ?? null} accuracy={leakAccuracy} pump={game.pump} dump={game.dump} activeSide={game.activeSide} multiplier={game.multiplier}/>
               <PayoffHistory records={payoffLog}/>
             </>}/>
         </div>
@@ -420,7 +364,8 @@ function Game() {
                     </p>
                   </section>)}
 
-                {menuTab === "fair" && (<section role="tabpanel" id="menu-panel-fair" aria-labelledby="menu-tab-fair" className="space-y-2">
+                {menuTab === "fair" && game.serverMode && <section className="panel-surface rounded-lg p-3"><strong>Shared demo table</strong><p>Round generation, paid hints and settlement run on the table server. Seeds and future quotes stay private.</p></section>}
+                {menuTab === "fair" && !game.serverMode && (<section role="tabpanel" id="menu-panel-fair" aria-labelledby="menu-tab-fair" className="space-y-2">
                     <div className="panel-surface rounded-lg p-2">
                       <div className="mb-1 flex items-center gap-1.5 text-[10px] font-bold tracking-[0.16em] text-gold">
                         <ShieldCheck className="size-3.5"/> THIS ROUND
@@ -472,7 +417,7 @@ function Game() {
                           SEED
                           <input value={seedInput} onChange={(e) => setSeedInput(e.target.value.replace(/\D/g, ""))} inputMode="numeric" className="mt-0.5 min-h-11 w-full rounded-lg border border-border bg-secondary/50 px-2 text-xs font-bold tabular-nums text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"/>
                         </label>
-                        <button type="button" onClick={() => game.setFixedSeed(game.fixedSeed === null ? Number(seedInput) || 0 : null)} aria-label={game.fixedSeed === null
+                        <button type="button" disabled={game.serverMode || game.phase !== "betting" || !!game.ticket || !!game.leak} onClick={() => game.setFixedSeed(game.fixedSeed === null ? Number(seedInput) || 0 : null)} aria-label={game.fixedSeed === null
                     ? "Lock the live game to this seed"
                     : "Unlock the live game seed"} className={`mt-[1.15rem] min-h-11 min-w-[7rem] rounded-lg border px-2 text-[10px] font-bold tracking-wider focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.98] ${game.fixedSeed === null
                     ? "border-border bg-secondary text-foreground"
@@ -530,13 +475,12 @@ function Game() {
                           </li>
                           <li>
                             <b className="text-gold">2. Leak (optional).</b> Before the round starts you
-                            can buy one insider tip: $5 calls a move beyond 1.5x (true 40% of the time)
-                            or $10 beyond 2.0x (true 30%).
+                            can buy one tip. The $5 tier calls a 1.5× touch (about {Math.round(100 * LEAK_TIERS[0].probability)}% true). The $10 tier calls a 2× touch (about {Math.round(100 * LEAK_TIERS[1].probability)}% true).
                           </li>
                           <li>
                             <b className="text-pump-glow">3. Running.</b> The price oscillates around the
                             pivot. Above the pivot the round is PUMP; below it the round is DUMP. The
-                            multiplier is 1 + the distance from the pivot.
+                            multiplier is 1 + the distance from the pivot. A move can return abruptly to the pivot and reopen on either side. Neither side can cash out at the pivot.
                           </li>
                           <li>
                             <b className="text-dump-glow">4. Burn.</b> At a seeded random moment the
@@ -564,7 +508,7 @@ function Game() {
                           </li>
                           <li>
                             AUTO CASHOUT is optional. When on, your bet is cashed out automatically the
-                            moment the multiplier touches your target.
+                            first time your selected side reaches your locked target. It pays the target price even if the display skips that quote.
                           </li>
                           <li>Cancelling during the betting phase refunds the stake in full.</li>
                         </ul>
@@ -585,7 +529,7 @@ function Game() {
                           <li>
                             Configured round-generator target house edge: {(HOUSE_EDGE * 100).toFixed(0)}%. Intended reach probability: {(1 - HOUSE_EDGE).toFixed(2)}/m; the payout cap may reduce actual RTP, which has not been independently verified.
                           </li>
-                          <li>Stake range: ${MIN_STAKE_USD.toFixed(2)}–${MAX_STAKE_USD}. Maximum multiplier is {MAX_MULTIPLIER.toLocaleString("en-US")}x. Leak purchases are never refunded.</li>
+                          <li>Stake range: ${MIN_STAKE_USD.toFixed(2)}–${MAX_STAKE_USD}. Maximum multiplier is {MAX_MULTIPLIER.toLocaleString("en-US")}x. Fractional cents are rounded up with probability equal to the fraction and down otherwise. Leak purchases are never refunded.</li>
                           <li>Balance and TOTAL BET update the instant a round settles.</li>
                         </ul>
                       </div>
@@ -633,7 +577,7 @@ function Game() {
             }))} aria-label="Run simulation with this seed" className="min-h-11 flex-1 rounded-lg border border-pump/60 bg-pump/15 text-xs font-bold tracking-wider text-pump-glow focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                 RUN {Math.min(Number(roundsInput) || 0, 200000).toLocaleString("en-US")} ROUNDS
               </button>
-              <button type="button" onClick={() => game.setFixedSeed(game.fixedSeed === null ? Number(seedInput) || 0 : null)} aria-label={game.fixedSeed === null
+              <button type="button" disabled={game.serverMode || game.phase !== "betting" || !!game.ticket || !!game.leak} onClick={() => game.setFixedSeed(game.fixedSeed === null ? Number(seedInput) || 0 : null)} aria-label={game.fixedSeed === null
                 ? "Lock the live game to this seed"
                 : "Unlock the live game seed"} className={`min-h-11 flex-1 rounded-lg border text-xs font-bold tracking-wider focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${game.fixedSeed === null
                 ? "border-border bg-secondary text-foreground"
@@ -644,8 +588,7 @@ function Game() {
 
             <p className="mt-1.5 text-[10px] text-muted-foreground">
               Same seed + same round count always reproduces identical scenario picks, hinted sides
-              and outcomes. Locking the live seed makes the played rounds and their leak rolls
-              reproducible too (round seed {game.pendingSeed}).
+              and outcomes. {!game.serverMode && <>Local replay seed: {game.pendingSeed}.</>}
             </p>
 
             {sim && (<div className="no-scrollbar mt-2 flex-1 overflow-y-auto">
@@ -691,7 +634,7 @@ function Game() {
                         {r.hintedSide.toUpperCase()} {r.accuracy}%
                       </span>
                       <span className={`shrink-0 ${r.hintCorrect ? "text-pump-glow" : "text-dump-glow"}`}>
-                        {r.outcomeSide.toUpperCase()} {r.outcomeMultiplier.toFixed(2)}x
+                        {(r.outcomeSide ?? "pivot").toUpperCase()} {r.outcomeMultiplier.toFixed(2)}x
                       </span>
                     </li>))}
                 </ul>

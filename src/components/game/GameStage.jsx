@@ -3,8 +3,7 @@ import { ChevronDown, ChevronUp, Newspaper, Volume2, VolumeX } from "lucide-reac
 import { BETTING_MS, multiplierFrom, sideOf } from "@/lib/pump-engine";
 import { CHART_W as W, CHART_H as H, CHART_PIVOT_Y as PIVOT_Y, projectLiveChart, liveChartPath } from "@/lib/live-chart";
 // Direction is presentation only: payouts and auto-cash-out use the original
-// positive multiplier (1 + abs(value)). At the zero pivot, PUMP is +1.00x;
-// immediately below the pivot, DUMP is displayed as -1.00x or lower.
+// positive multiplier (1 + abs(value)). At the pivot neither side is active.
 function directionalMultiplier(multiplier, side) {
     return `${side === "dump" ? "−" : ""}${multiplier.toFixed(2)}`;
 }
@@ -28,7 +27,7 @@ export function GameStage({ phase, points, multiplier, activeSide, countdown, hi
             ? "Preparing next round."
             : phase === "crashed"
                 ? `Round crashed at ${displayedMultiplier} times.`
-                : `${activeSide === "pump" ? "Pump, above zero" : "Dump, below zero"}, ${displayedMultiplier} times.`);
+                : `${activeSide === null ? "At the pivot" : up ? "Pump, above zero" : "Dump, below zero"}, ${displayedMultiplier} times.`);
     }, [activeSide, countdown, displayedMultiplier, phase]);
     useEffect(() => {
         if (selectedPoint !== null && selectedPoint >= projected.length) {
@@ -55,7 +54,7 @@ export function GameStage({ phase, points, multiplier, activeSide, countdown, hi
         <div className="pump-market-number tabular-nums">{phase === "betting" ? `${(Math.max(0, countdown) / 1000).toFixed(1)}s` : `${displayedMultiplier}×`}</div>
         {phase === "betting" ? (<div className="pump-market-progress" role="progressbar" aria-label="Preparing next round" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(bettingProgress)}><div style={{ width: `${bettingProgress}%` }}/></div>) : phase === "crashed" ? <div className="pump-market-sub">Round complete</div> : null}
       </div>
-          {showChart && <div className="pump-market-chart relative min-h-0 flex-1 w-full outline-none focus-visible:ring-2 focus-visible:ring-ring" role="group" tabIndex={0} aria-label={`Live round chart. Current zone ${up ? "PUMP, above zero" : "DUMP, below zero"}. Multiplier ${displayedMultiplier} times.`} aria-describedby={chartInstructionsId} onFocus={() => setSelectedPoint((current) => projected.length ? current ?? projected.length - 1 : null)} onBlur={() => setSelectedPoint(null)} onKeyDown={(event) => {
+          {showChart && <div className="pump-market-chart relative min-h-0 flex-1 w-full outline-none focus-visible:ring-2 focus-visible:ring-ring" role="group" tabIndex={0} aria-label={`Live round chart. Current zone ${activeSide === null ? "pivot" : up ? "PUMP, above zero" : "DUMP, below zero"}. Multiplier ${displayedMultiplier} times.`} aria-describedby={chartInstructionsId} onFocus={() => setSelectedPoint((current) => projected.length ? current ?? projected.length - 1 : null)} onBlur={() => setSelectedPoint(null)} onKeyDown={(event) => {
                 if (projected.length === 0)
                     return;
                 if (event.key === "ArrowLeft") {
@@ -95,7 +94,7 @@ export function GameStage({ phase, points, multiplier, activeSide, countdown, hi
               PIVOT
             </span>
             {selected && selectedSource && (<span className="absolute z-10 -translate-x-1/2 -translate-y-full rounded border border-border bg-popover px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-popover-foreground shadow-md" style={{ left: `${(selected.x / W) * 100}%`, top: `${Math.max(18, (selected.y / H) * 100)}%` }}>
-                {selectedSource.v >= 0 ? "▲ PUMP" : "▼ DUMP"} · {directionalMultiplier(multiplierFrom(selectedSource.v), sideOf(selectedSource.v))}×
+                {selectedSource.v > 0 ? "▲ PUMP" : selectedSource.v < 0 ? "▼ DUMP" : "PIVOT"} · {directionalMultiplier(multiplierFrom(selectedSource.v), sideOf(selectedSource.v))}×
               </span>)}
           </div>}
           <span className="sr-only" aria-live="polite" aria-atomic="true">

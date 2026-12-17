@@ -38,7 +38,7 @@ export function RoundPreview({ round, compact }) {
         <div className={`rounded-md bg-muted/30 ${compact ? "px-1 py-0.5" : "px-1.5 py-1"}`}>
           <div className="text-muted-foreground">SIDE</div>
           <div className={up ? "font-bold text-pump-glow" : "font-bold text-dump-glow"}>
-            {up ? "PUMP" : "DUMP"}
+            {round.side.toUpperCase()}
           </div>
         </div>
         <div className={`rounded-md bg-muted/30 ${compact ? "px-1 py-0.5" : "px-1.5 py-1"}`}>
@@ -47,11 +47,11 @@ export function RoundPreview({ round, compact }) {
         </div>
         <div className={`rounded-md bg-muted/30 ${compact ? "px-1 py-0.5" : "px-1.5 py-1"}`}>
           <div className="text-muted-foreground">MIN</div>
-          <div className="font-bold text-dump-glow">{(1 + low.v).toFixed(2)}x</div>
+          <div className="font-bold text-dump-glow">{(1 + Math.abs(low.v)).toFixed(2)}x</div>
         </div>
         <div className={`rounded-md bg-muted/30 ${compact ? "px-1 py-0.5" : "px-1.5 py-1"}`}>
           <div className="text-muted-foreground">BURN</div>
-          <div className="font-bold text-destructive">{(1 + burn.v).toFixed(2)}x</div>
+          <div className="font-bold text-destructive">{round.multiplier.toFixed(2)}x</div>
         </div>
       </div>
       <div className={`text-muted-foreground ${compact ? "px-0.5 text-[9px]" : "px-0.5 text-[9px]"}`}>
@@ -202,11 +202,11 @@ export function HistoryBar({ history, openAll, onOpenAllChange, balance, menuOpe
         cell.scrollIntoView({ block: "nearest" });
         lastFocusedId.current = Number(cell.dataset["roundId"]);
     };
-    const chipButton = (r, up, onTap) => (<button type="button" aria-label={`Round ${r.multiplier.toFixed(2)}x ${up ? "pump" : "dump"} — show trajectory`} onClick={onTap} data-round-id={r.id} aria-pressed={selectedRoundId === r.id} aria-expanded={selectedRoundId === r.id && !!anchor} className={`pump-history-chip animate-ticker-in flex min-h-9 min-w-11 shrink-0 items-center justify-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-bold tabular-nums transition-all duration-200 hover:scale-105 hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95 ${up
+    const chipButton = (r, up, onTap) => (<button type="button" aria-label={`Round ${r.multiplier.toFixed(2)}x ${r.side} — show trajectory`} onClick={onTap} data-round-id={r.id} aria-pressed={selectedRoundId === r.id} aria-expanded={selectedRoundId === r.id && !!anchor} className={`pump-history-chip animate-ticker-in flex min-h-9 min-w-11 shrink-0 items-center justify-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-bold tabular-nums transition-all duration-200 hover:scale-105 hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95 ${up
             ? "border-pump/40 bg-pump/15 text-pump-glow"
             : "border-dump/40 bg-dump/15 text-dump-glow"}`}>
       {r.multiplier.toFixed(2)}x
-      {up ? <TrendingUp className="size-3.5"/> : <TrendingDown className="size-3.5"/>}
+      {r.side === "pivot" ? "·" : up ? <TrendingUp className="size-3.5"/> : <TrendingDown className="size-3.5"/>}
     </button>);
     return (<div className="pump-history" ref={historyRef}>
       <div className="pump-topbar pump-main-topbar">
@@ -262,7 +262,7 @@ export function HistoryBar({ history, openAll, onOpenAllChange, balance, menuOpe
             {history.map((r) => {
                 const up = r.side === "pump";
                 const isSel = selectedRoundId === r.id;
-                return (<button key={r.id} type="button" data-round-id={r.id} aria-label={`Round ${r.multiplier.toFixed(2)}x ${up ? "pump" : "dump"} at ${fmtTime(r.endedAt)}`} onFocus={() => {
+                return (<button key={r.id} type="button" data-round-id={r.id} aria-label={`Round ${r.multiplier.toFixed(2)}x ${r.side} at ${fmtTime(r.endedAt)}`} onFocus={() => {
                         lastFocusedId.current = r.id;
                     }} onClick={() => {
                         lastFocusedId.current = r.id;
@@ -272,7 +272,7 @@ export function HistoryBar({ history, openAll, onOpenAllChange, balance, menuOpe
                     <span className={`text-xs font-bold tabular-nums ${up ? "text-pump-glow" : "text-dump-glow"}`}>
                       {r.multiplier.toFixed(2)}x
                     </span>
-                    {up ? (<TrendingUp className="size-3 shrink-0 text-pump-glow"/>) : (<TrendingDown className="size-3 shrink-0 text-dump-glow"/>)}
+                    {r.side === "pivot" ? "·" : up ? (<TrendingUp className="size-3 shrink-0 text-pump-glow"/>) : (<TrendingDown className="size-3 shrink-0 text-dump-glow"/>)}
                   </div>
                   <div className="text-[9px] tabular-nums text-muted-foreground">
                     {fmtTime(r.endedAt)}
