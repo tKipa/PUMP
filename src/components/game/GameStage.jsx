@@ -3,8 +3,7 @@ import { ChevronDown, ChevronUp, Newspaper, Volume2, VolumeX } from "lucide-reac
 import { BETTING_MS, multiplierFrom, sideOf } from "@/lib/pump-engine";
 import { CHART_W as W, CHART_H as H, CHART_PIVOT_Y as PIVOT_Y, projectLiveChart, liveChartPath } from "@/lib/live-chart";
 // Direction is presentation only: payouts and auto-cash-out use the original
-// positive multiplier (1 + abs(value)). At the zero pivot, PUMP is +1.00x;
-// immediately below the pivot, DUMP is displayed as -1.00x or lower.
+// positive multiplier (1 + abs(value)). At the pivot neither side is active.
 function directionalMultiplier(multiplier, side) {
     return `${side === "dump" ? "−" : ""}${multiplier.toFixed(2)}`;
 }
@@ -95,7 +94,7 @@ export function GameStage({ phase, points, multiplier, activeSide, countdown, hi
               PIVOT
             </span>
             {selected && selectedSource && (<span className="absolute z-10 -translate-x-1/2 -translate-y-full rounded border border-border bg-popover px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-popover-foreground shadow-md" style={{ left: `${(selected.x / W) * 100}%`, top: `${Math.max(18, (selected.y / H) * 100)}%` }}>
-                {selectedSource.v >= 0 ? "▲ PUMP" : "▼ DUMP"} · {directionalMultiplier(multiplierFrom(selectedSource.v), sideOf(selectedSource.v))}×
+                {selectedSource.v > 0 ? "▲ PUMP" : selectedSource.v < 0 ? "▼ DUMP" : "PIVOT"} · {directionalMultiplier(multiplierFrom(selectedSource.v), sideOf(selectedSource.v))}×
               </span>)}
           </div>}
           <span className="sr-only" aria-live="polite" aria-atomic="true">

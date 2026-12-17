@@ -1,4 +1,4 @@
-import { drawMarket, MAX_MULTIPLIER, TARGET_RTP } from "./directional-market.js";
+import { drawMarket, quoteAt, MAX_MULTIPLIER, TARGET_RTP } from "./directional-market.js";
 export { MAX_MULTIPLIER };
 export const BETTING_MS = 6000;
 export const CRASHED_MS = 3000;
@@ -10,7 +10,7 @@ export const emptyBet = (amount = 25, autoCashout = 5) => ({
     cashedAt: null,
     won: null,
 });
-export const HOUSE_EDGE = 0.03;
+export const HOUSE_EDGE = Math.round(100 * (1 - TARGET_RTP)) / 100;
 export const MIN_STAKE_USD = 0.10;
 export const MAX_STAKE_USD = 100;
 export const roundUsd = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
@@ -20,6 +20,16 @@ export const isValidStake = (value) => Number.isFinite(value) &&
 export function rollRound(seed) {
     return drawMarket(mulberry(seed));
 }
+// Legacy replay helpers keep the original seed/time API.
+let replaySeed, replayRound;
+export function marketValue(elapsed, seed) {
+    if (!replayRound || seed !== replaySeed) {
+        replaySeed = seed;
+        replayRound = rollRound(seed);
+    }
+    return (elapsed >= replayRound.durationMs ? replayRound.finalQuote : quoteAt(replayRound, elapsed)) / 100;
+}
+export const rollCrashDuration = seed => rollRound(seed).durationMs;
 export function mulberry(a) {
     return function () {
         a |= 0;
@@ -37,13 +47,13 @@ export function hashSeed(seed) {
     return out;
 }
 export const multiplierFrom = (v) => Math.min(MAX_MULTIPLIER, 1 + Math.abs(v));
-export const sideOf = (v) => (v >= 0 ? "pump" : "dump");
+export const sideOf = (v) => (v > 0 ? "pump" : v < 0 ? "dump" : null);
 /**
  * Deterministic outcome of a round, derived from its seed only.
  * Lets a leak bought pre-round be graded against the real result.
  */
 export function roundOutcome(seed) {
-    return drawMarket(mulberry(seed), false);
+    return rollRound(seed);
 }
 export const MAX_PAYOUT_USD = 50_000;
 /** Maximum gross return per individual bet, including the stake. */

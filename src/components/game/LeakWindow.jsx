@@ -29,7 +29,7 @@ export function LeakWindow({ phase, balance, leakOwned, hint, onBuyLeak, onClose
                         ? "You already own a leak this round"
                         : !afford
                             ? "Not enough balance"
-                            : `Buy ${t.name} for $${t.usd}`} aria-label={`Buy ${t.name} leak for ${t.usd} USD: calls a move reaching ${t.threshold.toFixed(1)} times, true ${pct} percent of the time`} className="flex min-h-9 w-full items-center gap-2 rounded-md border border-border bg-secondary/50 px-2 py-1.5 text-left transition-colors hover:border-gold/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.98] disabled:opacity-50">
+                            : `Buy ${t.name} for $${t.usd}`} aria-label={`Buy ${t.name} leak for ${t.usd} USD: calls a touch of ${t.threshold.toFixed(1)} times, true ${pct} percent of the time`} className="flex min-h-9 w-full items-center gap-2 rounded-md border border-border bg-secondary/50 px-2 py-1.5 text-left transition-colors hover:border-gold/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.98] disabled:opacity-50">
                         <span className="grid size-6 shrink-0 place-items-center rounded bg-gold/15 font-display text-xs text-gold">
                           {t.id}
                         </span>
@@ -66,23 +66,23 @@ export function LeakWindow({ phase, balance, leakOwned, hint, onBuyLeak, onClose
                       A purchased signal uses the upcoming path before betting closes.
                     </li>
                     <li>
-                      A leak names one side and a threshold: PUMP reaching +Xx, or DUMP below −Xx.
+                      A leak names one side and a threshold: a touch of +X× on Pump or −X× on Dump.
                     </li>
                     <li>
-                      <b className="text-foreground/85">TIER 1 · $5</b> — move reaching +1.5x / −1.5x.
+                      <b className="text-foreground/85">TIER 1 · $5</b> — touch of +1.5x / −1.5x.
                       True about {Math.round(100 * LEAK_TIERS[0].probability)}% of the time.
                     </li>
                     <li>
-                      <b className="text-foreground/85">TIER 2 · $10</b> — move reaching +2.0x / −2.0x.
+                      <b className="text-foreground/85">TIER 2 · $10</b> — touch of +2.0x / −2.0x.
                       True about {Math.round(100 * LEAK_TIERS[1].probability)}% of the time.
                     </li>
                     <li>
-                      A call succeeds on the first touch by its named side, even if the other side later wins the round. Fees are separate from the base wager.
+                      A call succeeds on the first touch by its named side, regardless of the side at the burn. Fees are separate from the base wager.
                     </li>
                     <li>One leak per round, pre-round only; it expires when the round starts.</li>
                     <li>
                       Rounds are generated with a fixed {(HOUSE_EDGE * 100).toFixed(0)}% house edge:
-                      each side’s chance of reaching a quoted multiplier m above the pivot is {(1 - HOUSE_EDGE).toFixed(2)}/m.
+                      each side’s chance of reaching a quoted multiplier m greater than 1 is {(1 - HOUSE_EDGE).toFixed(2)}/m.
                     </li>
                   </ul>
                 </div>

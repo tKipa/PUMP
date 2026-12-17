@@ -12,5 +12,8 @@ jobs:
           node-version: '22'
       - run: npm test
       - run: if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+      - run: npm install --no-save --package-lock=false playwright-core@1.56.1
       - run: npm run build
+      - run: node tests/browser-smoke.mjs
       - run: npm run build:table
+      - run: node tests/browser-smoke.mjs

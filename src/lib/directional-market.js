@@ -45,7 +45,7 @@ export function drawMarket(rand, recordPath = true) {
             }
         }
     }
-    const durationMs = finalQuote === 0 ? time + PIVOT_MS : time;
+    const durationMs = legs ? (finalQuote === 0 ? time + PIVOT_MS : time) : null;
     return { legs, pumpPeak, dumpPeak, durationMs, finalQuote,
         side: finalQuote === 0 ? null : finalQuote > 0 ? "pump" : "dump",
         multiplier: 1 + Math.abs(finalQuote) / 100 };
