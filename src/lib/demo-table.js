@@ -1,6 +1,6 @@
 import { BETTING_MS, CRASHED_MS, emptyBet, isValidStake, MAX_MULTIPLIER, LEAK_TIERS,
     generateLeak, hashSeed, mulberry, settledPayout } from "./pump-engine.js";
-import { drawMarket, firstHit, quoteAt, resolveCashout } from "./directional-market.js";
+import { drawMarket, firstHit, quoteAt, resolveCashout, roundSummary } from "./directional-market.js";
 
 export function newPlayer() {
     return { cents: 250000, ticket: null, leak: null, ledger: [] };
@@ -50,20 +50,8 @@ export class DemoTable {
                     multiplier: this.round.multiplier });
                 p.ledger.length = Math.min(50, p.ledger.length);
             }
-            const curve = Array.from({ length: 91 }, (_, i) => {
-                const t = this.round.durationMs * i / 90;
-                return { t, v: (i === 90 ? this.round.finalQuote : quoteAt(this.round, t)) / 100 };
-            });
-            // Keep both true extrema even when a sampled replay misses a short leg.
-            for (const [side, peak] of [["pump", this.round.pumpPeak], ["dump", this.round.dumpPeak]]) {
-                if (!peak) continue;
-                const t = firstHit(this.round, side, peak / 100);
-                curve.push({ t, v: (side === "pump" ? 1 : -1) * (peak - 100) / 100 });
-            }
-            curve.sort((a, b) => a.t - b.t);
-            this.history.unshift({ id: this.id, side: this.round.side ?? "pivot",
-                multiplier: this.round.multiplier, durationMs: this.round.durationMs, curve,
-                endedAt: Date.now() - Math.max(0, now - this.end) });
+            const endedAt = Date.now() - Math.max(0, now - this.end);
+            this.history.unshift(roundSummary(this.round, this.id, endedAt));
             this.history.length = Math.min(50, this.history.length);
         }
         if (now >= this.end + CRASHED_MS) {

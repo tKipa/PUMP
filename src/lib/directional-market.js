@@ -89,3 +89,15 @@ export function resolveCashout(round, ticket, elapsed, manual = false) {
     if (!quote || (quote > 0 ? "pump" : "dump") !== ticket.side) return null;
     return (100 + Math.abs(quote)) / 100;
 }
+
+export function roundSummary(market, id, endedAt) {
+    const curve = Array.from({ length: 91 }, (_, i) => {
+        const t = market.durationMs * i / 90;
+        return { t, v: (i === 90 ? market.finalQuote : quoteAt(market, t)) / 100 };
+    });
+    for (const [side, sign, peak] of [["pump", 1, market.pumpPeak], ["dump", -1, market.dumpPeak]]) {
+        if (peak) curve.push({ t: firstHit(market, side, peak / 100), v: sign * (peak - 100) / 100 });
+    }
+    return { id, side: market.side ?? "pivot", multiplier: market.multiplier,
+        durationMs: market.durationMs, endedAt, curve: curve.sort((a, b) => a.t - b.t) };
+}

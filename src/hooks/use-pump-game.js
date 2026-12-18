@@ -36,7 +36,12 @@ export function usePumpGame() {
             const res = await fetch("/api/pump", { method: cmd ? "POST" : "GET", cache: "no-store",
                 headers: { "Content-Type": "application/json", "X-History-Id": String(historyId) },
                 body: cmd ? JSON.stringify(cmd) : undefined });
-            if (!res.ok) throw Error("Table unavailable");
+            if (!res.ok) {
+                const message = (await res.json().catch(() => ({}))).error;
+                const failure = new Error(message ?? "Table unavailable");
+                failure.status = res.status;
+                throw failure;
+            }
             next = await res.json();
         } else {
             const now = performance.now();
@@ -73,8 +78,8 @@ export function usePumpGame() {
     }, []);
     // Serialize reads and actions so an older response cannot undo a settlement.
     const refresh = useCallback(cmd => {
-        queue.current = queue.current.then(() => sync(cmd)).catch(() => {
-            setError("Connection lost. Reconnecting to the demo table…");
+        queue.current = queue.current.then(() => sync(cmd)).catch(failure => {
+            setError(failure.status && failure.status < 500 ? failure.message : "Connection lost. Reconnecting to the demo table…");
         });
         return queue.current;
     }, [sync]);
