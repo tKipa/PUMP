@@ -164,12 +164,12 @@ export function BetPanel({ phase, balance, onUpdate, pump, dump, multiplier, act
               {[1, 5, 10].map((amount) => <button key={amount} type="button" disabled={stakeLocked} aria-label={`${sideLabel} increase stake ${amount} USD`} onClick={() => { const nv = clamp(bet.amount + amount, MIN_STAKE_USD, maxStake); setStake(nv); }} className="pump-stake-chip">+{amount}</button>)}
             </div>
               </div>
-            <ActionButton side={side} phase={phase} bet={bet} otherPlaced={other.placed} multiplier={multiplier} active={activeSide === side} affordable={isValidStake(bet.amount) && bet.amount <= balance} onPlace={() => onPlace(side)} onCancel={() => onCancel(side)} onCashout={() => onCashout(side)}/>
-            </div>
             {panelModes[side] === "auto" && (<div className="pump-auto-field">
                 <div className="pump-auto-heading"><span>AUTO CASH-OUT</span><button type="button" role="switch" aria-checked={bet.autoEnabled} aria-label={`${sideLabel} auto cash-out`} onClick={() => onUpdate(side, { autoEnabled: !bet.autoEnabled })} className="pump-auto-switch">{bet.autoEnabled ? "ON" : "OFF"}</button></div>
                 <div className="pump-auto-input"><button type="button" className="pump-auto-step" aria-label={`${sideLabel} decrease auto cash-out`} disabled={!bet.autoEnabled} onClick={() => onUpdate(side, { autoCashout: clamp(+(bet.autoCashout - .5).toFixed(2), 1.1, MAX_MULTIPLIER) })}><Minus size={13}/></button><EditableValue ariaLabel={`${sideLabel} auto cash-out multiplier`} value={bet.autoCashout} min={1.1} max={MAX_MULTIPLIER} decimals={2} suffix="×" disabled={!bet.autoEnabled} onCommit={(v) => onUpdate(side, { autoCashout: v })}/><button type="button" className="pump-auto-step" aria-label={`${sideLabel} increase auto cash-out`} disabled={!bet.autoEnabled} onClick={() => onUpdate(side, { autoCashout: clamp(+(bet.autoCashout + .5).toFixed(2), 1.1, MAX_MULTIPLIER) })}><Plus size={13}/></button></div>
               </div>)}
+            <ActionButton side={side} phase={phase} bet={bet} otherPlaced={other.placed} multiplier={multiplier} active={activeSide === side} affordable={isValidStake(bet.amount) && bet.amount <= balance} onPlace={() => onPlace(side)} onCancel={() => onCancel(side)} onCashout={() => onCashout(side)}/>
+            </div>
           </section>);
         })}
       {stakeLocked && (pump.placed || dump.placed) && <p className="pump-stake-range">Stake locked until cancellation or next round.</p>}
