@@ -6,10 +6,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const data = await mkdtemp(join(tmpdir(), "pump-init-"));
-const origin = "http://127.0.0.1:4190";
+const origin = "http://127.0.0.1:4180";
 const service = spawn(process.execPath, ["server/rgs/start.mjs", "--local"], {
     cwd: "bundle",
-    env: { ...process.env, RGS_PORT: "4190", RGS_DATA_DIR: data },
+    env: { ...process.env, RGS_DATA_DIR: data },
     stdio: ["ignore", "pipe", "inherit"]
 });
 const exit = once(service, "exit");
