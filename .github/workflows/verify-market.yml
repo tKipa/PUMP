@@ -17,3 +17,17 @@ jobs:
       - run: node tests/browser-smoke.mjs
       - run: npm run build:table
       - run: node tests/browser-smoke.mjs
+      - run: node tests/rgs-browser.mjs
+      - name: Assemble standalone sandbox
+        run: |
+          mkdir -p bundle/server bundle/src/lib bundle/docs
+          cp -R dist package.json bundle/
+          cp -R server/rgs server/entropy.mjs bundle/server/
+          cp src/lib/directional-market.js src/lib/pump-engine.js bundle/src/lib/
+          cp docs/RGS.md bundle/docs/
+      - run: node tests/rgs-package.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PUMP-RGS-sandbox
+          path: bundle/
+          if-no-files-found: error
